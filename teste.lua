@@ -527,6 +527,33 @@ end
 local EventHuntData = {
     {
         textTriggers = {
+            "a new anomaly tear has opened",
+            "anomaly tear has opened",
+            "a new anomaly tears has opened",
+            "anomaly tears has opened",
+        },
+        title          = "🌀 Anomaly Tear Terbuka!",
+        description    = "Ada Anomaly Tear baru muncul di {nama pulau}, gas cari 🌀",
+        color          = 9055202,
+        emoji          = "🌀",
+        thumbUrl       = BRAND_ICON,
+        isAnomalySpawn = true,
+        customCooldown = 10,
+    },
+    {
+        textTriggers = { "found an anomaly tear" },
+        title          = "🌀 Anomaly Tear Ditemukan!",
+        description    = "Ada yang nemu Anomaly Tear",
+        color          = 9055202,
+        emoji          = "🔎",
+        thumbUrl       = BRAND_ICON,
+        isAnomalyFound = true,
+        useRawText     = true,
+        noPing         = true,
+        customCooldown = 10,
+    },
+    {
+        textTriggers = {
             "storm elemental event event has started",
             "storm elemental event has started",
             "storm elemental event",
@@ -1602,6 +1629,52 @@ local function GetVoyageWindDescription(eventModuleName)
     return nil
 end
 
+-- Cari nama pulau dari posisi Tear aktif. Koordinat hanya dipakai internal;
+-- tidak pernah ditampilkan pada embed. Model pulau diambil dari Workspace.Islands.
+local function GetAnomalyTearIsland()
+    local islandsFolder = Workspace:FindFirstChild("Islands")
+    local tearsFolder = Workspace:FindFirstChild("AnomalyTears")
+    if not islandsFolder or not tearsFolder then return "Unknown Area" end
+
+    -- Notifikasi spawn dapat muncul sedikit lebih dulu daripada model Tear.
+    local tear
+    for _ = 1, 20 do
+        tear = tearsFolder:FindFirstChild("Tear")
+        if tear and tear:IsA("Model") then break end
+        task.wait(0.15)
+    end
+    if not tear or not tear:IsA("Model") then return "Unknown Area" end
+
+    local okPivot, tearPosition = pcall(function()
+        return tear:GetPivot().Position
+    end)
+    if not okPivot or not tearPosition then return "Unknown Area" end
+
+    local bestName, bestDistance = nil, math.huge
+    for _, island in ipairs(islandsFolder:GetChildren()) do
+        if island:IsA("Model") then
+            local okBox, boxCFrame, boxSize = pcall(function()
+                return island:GetBoundingBox()
+            end)
+            if okBox and boxCFrame and boxSize then
+                local localPosition = boxCFrame:PointToObjectSpace(tearPosition)
+                local half = boxSize * 0.5
+                local dx = math.max(math.abs(localPosition.X) - half.X, 0)
+                local dz = math.max(math.abs(localPosition.Z) - half.Z, 0)
+                local distance = math.sqrt(dx * dx + dz * dz)
+                if distance < bestDistance then
+                    bestDistance = distance
+                    bestName = island.Name
+                end
+            end
+        end
+    end
+
+    -- Hindari memberi label pulau yang jauh jika Tear berada di area laut/luar map.
+    if bestName and bestDistance <= 250 then return bestName end
+    return "Unknown Area"
+end
+
 local function SendEventWebhook(eventData, rawText)
     local url = (WEBHOOK_EVENT ~= "") and WEBHOOK_EVENT or WEBHOOK_URL
     if url == "" then return end
@@ -1613,6 +1686,30 @@ local function SendEventWebhook(eventData, rawText)
         embedDescription = GetVoyageWindDescription("Sky Winds") or eventData.description
     elseif eventData.isVoyage and rawText and rawText ~= "" then
         embedDescription = rawText
+    elseif eventData.isAnomalyFound and eventData.useRawText and rawText and rawText ~= "" then
+        embedDescription = rawText
+    end
+
+    local eventFields = {
+        { name = SEP .. " Server",  value = SERVER_NAME,              inline = true },
+        { name = SEP .. " Total Player", value = "**" .. tostring(#Players:GetPlayers()) .. "** orang", inline = true },
+    }
+
+    if eventData.isAnomalySpawn then
+        local islandName = GetAnomalyTearIsland()
+        embedDescription = "Ada Anomaly Tear baru muncul di **" .. islandName .. "**, gas cari 🌀"
+
+        -- Format khusus Anomaly Tear: lokasi lalu identitas server.
+        -- SERVER_NAME diatur sekali di bagian konfigurasi atas script.
+        eventFields = {
+            { name = "📍 LOKASI", value = "**" .. islandName .. "**", inline = false },
+            { name = "🌐 SERVER", value = "**# " .. SERVER_NAME .. "**", inline = false },
+        }
+    elseif eventData.isAnomalyFound then
+        -- Notifikasi claim memakai teks asli agar username penemu tetap terlihat.
+        eventFields = {}
+    else
+        table.insert(eventFields, { name = SEP .. " Berakhir Pada", value = "<t:" .. tostring(os.time() + 3600) .. ":R>", inline = true })
     end
 
     -- Patokan waktu = saat script pertama kali menemukan event.
@@ -1633,11 +1730,7 @@ local function SendEventWebhook(eventData, rawText)
             eventData.title,
             embedDescription,
             eventData.color,
-            {
-                { name = SEP .. " Server",  value = SERVER_NAME,              inline = true },
-                { name = SEP .. " Total Player", value = "**" .. tostring(#Players:GetPlayers()) .. "** orang", inline = true },
-                { name = SEP .. " Berakhir Pada", value = "<t:" .. tostring(endTime) .. ":R>", inline = true },
-            },
+            eventFields,
             nil,
             eventData.thumbUrl,
             "M B G Event Monitor",
@@ -1767,7 +1860,8 @@ local function ProcessEventText(text, label)
             -- Charybdis tidak memakai cooldown; event lain tetap 3600 detik.
             local isCharybdis = evData.title:lower():find("charybdis", 1, true) ~= nil
             local now = os.time()
-            if isCharybdis or (now - (EventCooldown[evData.title] or 0)) >= EVENT_COOLDOWN_SECONDS then
+            local cooldownSeconds = tonumber(evData.customCooldown) or EVENT_COOLDOWN_SECONDS
+            if isCharybdis or (now - (EventCooldown[evData.title] or 0)) >= cooldownSeconds then
                 if not isCharybdis then
                     EventCooldown[evData.title] = now
                 end
@@ -2973,7 +3067,7 @@ local function CreateUI()
     topBarFix.BackgroundColor3 = Color3.fromRGB(30, 30, 30); topBarFix.BorderSizePixel = 0; topBarFix.Parent = topBar
 
     local title = Instance.new("TextLabel")
-    title.Text = "🎣 Main Bareng Gengz Monitor (30 Nov 26)"; title.Size = UDim2.new(1, -80, 1, 0); title.Position = UDim2.new(0, 10, 0, 0)
+    title.Text = "🎣 Main Bareng Gengz Monitor (1 Dec 26)"; title.Size = UDim2.new(1, -80, 1, 0); title.Position = UDim2.new(0, 10, 0, 0)
     title.BackgroundTransparency = 1; title.TextColor3 = Color3.fromRGB(255, 255, 255)
     title.Font = Enum.Font.GothamBold; title.TextSize = 13; title.TextXAlignment = Enum.TextXAlignment.Left; title.Parent = topBar
 
