@@ -1676,99 +1676,90 @@ local ANOMALY_ISLAND_COORDINATES = {
     { name = "Treasure Room", position = Vector3.new(-3600.50, -267.07, -1557.50) },
 }
 
--- Membaca posisi Tear dengan retry terbatas dan beberapa jalur pencarian.
--- Jalur 1: Workspace > AnomalyTears > Tear (jalur utama).
--- Jalur 2: cari descendant bernama Tear di dalam AnomalyTears.
--- Jalur 3: fallback scan Workspace jika folder belum direplikasi/berubah struktur.
--- Retry maksimal 10 detik hanya ketika event spawn terdeteksi.
-local function GetAnomalyTearIsland()
-    local function isTearObject(obj)
-        return obj and obj.Name == "Tear" and (obj:IsA("Model") or obj:IsA("BasePart"))
-    end
-
-    local function findTear()
-        local tearsFolder = Workspace:FindFirstChild("AnomalyTears")
-
-        -- Jalur 1: nama anak langsung.
-        if tearsFolder then
-            local direct = tearsFolder:FindFirstChild("Tear")
-            if isTearObject(direct) then
-                return direct, "direct"
-            end
-
-            -- Jalur 2: struktur bertingkat di dalam folder AnomalyTears.
-            for _, obj in ipairs(tearsFolder:GetDescendants()) do
-                if isTearObject(obj) then
-                    return obj, "folder-descendant"
-                end
-            end
-        end
-
-        -- Jalur 3: fallback global, dibatasi pada objek bernama Tear.
-        -- Menghindari ketergantungan mutlak pada nama folder AnomalyTears.
-        for _, obj in ipairs(Workspace:GetDescendants()) do
-            if isTearObject(obj) then
-                return obj, "workspace-fallback"
-            end
-        end
-
-        return nil, "not-found"
-    end
-
-    local function getPosition(obj)
-        if not obj then return nil end
-        local ok, position = pcall(function()
-            if obj:IsA("Model") then
-                return obj:GetPivot().Position
-            end
-            return obj.Position
-        end)
-        if ok and typeof(position) == "Vector3" then
-            return position
-        end
-        return nil
-    end
-
-    local function matchIsland(position)
-        if not position then return nil end
-        local nearestName = nil
-        local nearestDistanceSquared = math.huge
-
-        for _, islandData in ipairs(ANOMALY_ISLAND_COORDINATES) do
-            local dx = position.X - islandData.position.X
-            local dz = position.Z - islandData.position.Z
-            local distanceSquared = dx * dx + dz * dz
-            if distanceSquared < nearestDistanceSquared then
-                nearestDistanceSquared = distanceSquared
-                nearestName = islandData.name
-            end
-        end
-
-        return nearestName
-    end
-
-    local deadline = os.clock() + 10
-    local lastMethod = "not-found"
+-- Membaca koordinat Tear dari Workspace.AnomalyTears, lalu mencocokkannya
+-- dengan database koordinat pulau. Tidak menggunakan posisi avatar.
+-- Menunggu maksimal 10 detik agar objek sempat tersedia setelah teks spawn muncul.
+local function GetAnomalyTearIsland(timeoutSeconds)
+    local deadline = os.clock() + (tonumber(timeoutSeconds) or 10)
+    local lastPosition = nil
+    local lastSource = "objek Tear belum ditemukan"
 
     repeat
-        local tear, method = findTear()
-        lastMethod = method
+        local tearsFolder = Workspace:FindFirstChild("AnomalyTears")
+        local tear = nil
+
+        if tearsFolder then
+            -- Prioritaskan jalur yang selama ini dipakai.
+            local direct = tearsFolder:FindFirstChild("Tear")
+            if direct and (direct:IsA("Model") or direct:IsA("BasePart")) then
+                tear = direct
+            else
+                -- Fallback: Tear mungkin berada lebih dalam di dalam folder.
+                for _, descendant in ipairs(tearsFolder:GetDescendants()) do
+                    if descendant.Name == "Tear"
+                        and (descendant:IsA("Model") or descendant:IsA("BasePart")) then
+                        tear = descendant
+                        break
+                    end
+                end
+            end
+        else
+            lastSource = "folder Workspace.AnomalyTears tidak ditemukan"
+        end
+
         if tear then
-            local position = getPosition(tear)
-            local islandName = matchIsland(position)
-            if islandName then
-                print(string.format(
-                    "[MBG Anomaly Tear] Lokasi terdeteksi: %s | metode: %s | XYZ: %.2f, %.2f, %.2f",
-                    islandName, method, position.X, position.Y, position.Z
-                ))
-                return islandName
+            local ok, position = pcall(function()
+                if tear:IsA("BasePart") then
+                    return tear.Position
+                end
+                return tear:GetPivot().Position
+            end)
+
+            if ok and position and position.X == position.X
+                and position.Y == position.Y and position.Z == position.Z then
+                lastPosition = position
+                break
+            else
+                lastSource = "objek Tear ditemukan tetapi koordinat gagal dibaca"
             end
         end
-        task.wait(0.2)
+
+        if os.clock() < deadline then
+            task.wait(0.25)
+        end
     until os.clock() >= deadline
 
-    warn("[MBG Anomaly Tear] Tear tidak ditemukan setelah 10 detik. Metode terakhir: " .. tostring(lastMethod))
-    return "Lokasi tidak terbaca"
+    if not lastPosition then
+        warn("[MBG Anomaly Tear] Gagal membaca koordinat: " .. lastSource)
+        return "Lokasi tidak terbaca"
+    end
+
+    local nearestName = nil
+    local nearestDistanceSquared = math.huge
+    for _, islandData in ipairs(ANOMALY_ISLAND_COORDINATES) do
+        local dx = lastPosition.X - islandData.position.X
+        local dz = lastPosition.Z - islandData.position.Z
+        local distanceSquared = dx * dx + dz * dz
+        if distanceSquared < nearestDistanceSquared then
+            nearestDistanceSquared = distanceSquared
+            nearestName = islandData.name
+        end
+    end
+
+    if not nearestName then
+        warn(string.format(
+            "[MBG Anomaly Tear] Koordinat terbaca (%.2f, %.2f, %.2f), tetapi database pulau kosong",
+            lastPosition.X, lastPosition.Y, lastPosition.Z
+        ))
+        return "Lokasi tidak terbaca"
+    end
+
+    print(string.format(
+        "[MBG Anomaly Tear] Koordinat (%.2f, %.2f, %.2f) -> %s (jarak XZ %.2f)",
+        lastPosition.X, lastPosition.Y, lastPosition.Z,
+        nearestName, math.sqrt(nearestDistanceSquared)
+    ))
+    return nearestName
 end
 
 local function SendEventWebhook(eventData, rawText)
@@ -1792,7 +1783,7 @@ local function SendEventWebhook(eventData, rawText)
     }
 
     if eventData.isAnomalySpawn then
-        local islandName = GetAnomalyTearIsland()
+        local islandName = GetAnomalyTearIsland(10)
         embedDescription = "Ada Anomaly Tear baru muncul di **" .. islandName .. "**, gas cari 🌀"
 
         -- Lokasi berasal dari pencocokan posisi Tear dengan LOCAL COORDINATE ISLAND.
@@ -1960,7 +1951,13 @@ local function ProcessEventText(text, label)
                 if not isCharybdis then
                     EventCooldown[evData.title] = now
                 end
-                SendEventWebhook(evData, text)
+                if evData.isAnomalySpawn then
+                    task.spawn(function()
+                        SendEventWebhook(evData, text)
+                    end)
+                else
+                    SendEventWebhook(evData, text)
+                end
             end
         end
     end
@@ -3162,7 +3159,7 @@ local function CreateUI()
     topBarFix.BackgroundColor3 = Color3.fromRGB(30, 30, 30); topBarFix.BorderSizePixel = 0; topBarFix.Parent = topBar
 
     local title = Instance.new("TextLabel")
-    title.Text = "🎣 Main Bareng Gengz Monitor (1 Dec 26)"; title.Size = UDim2.new(1, -80, 1, 0); title.Position = UDim2.new(0, 10, 0, 0)
+    title.Text = "🎣 Main Bareng Gengz Monitor (30 Nov 26)"; title.Size = UDim2.new(1, -80, 1, 0); title.Position = UDim2.new(0, 10, 0, 0)
     title.BackgroundTransparency = 1; title.TextColor3 = Color3.fromRGB(255, 255, 255)
     title.Font = Enum.Font.GothamBold; title.TextSize = 13; title.TextXAlignment = Enum.TextXAlignment.Left; title.Parent = topBar
 
