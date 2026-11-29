@@ -245,6 +245,7 @@ local EventImageURL = {
     ["CharybdisBossEvent"]      = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/CharybdisBossEvent.png",
     ["Sky Winds"]               = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/Kapal-Terbank-2.png",
     ["Stronger Sky Winds"]      = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/Kapal-Terbank.png",
+    ["KAPAL PERGI"]             = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/budionosiregar.jpg",
     ["next"]                    = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/NEXTT.png",
     ["treasure hunt"]           = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/treasure.png",
     ["Crystal"]                 = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/crystal.png",
@@ -1574,7 +1575,7 @@ local function ScheduleEventEndNotification(eventData, eventStartTime)
                       value = "<t:" .. tostring(nextEventTime) .. ":t> • <t:" .. tostring(nextEventTime) .. ":R>", inline = true },
                 },
                 nil,
-                EventImageURL["next"],
+                ((eventData.isSkyWinds or eventData.isStrongerSkyWinds) and EventImageURL["KAPAL PERGI"] or EventImageURL["next"]),
                 "M B G Event Monitor",
                 { name = EMOJI_EVENTTAG .. " Event Hunt Alert",
                   icon_url = WEBHOOK_AVATAR ~= "" and WEBHOOK_AVATAR or nil }
