@@ -125,17 +125,15 @@ local MemberList = {
     { username = "USERROBLOX",       display = "NAMA",                 id = "1032602143363960833" },
     { username = "USERROBLOX",       display = "NAMA",                 id = "1032602143363960833" },
 
-
-
 }
 
 -- ============================================================
---  VERIFIED BADGE (KHUSUS TALON)
+--  VERIFIED BADGE (KHUSUS Jiikakamulasatu)
 --  Hanya untuk tampilan nama pada notif Obtained/webhook.
 --  Tidak memengaruhi username, mention, parsing, atau deteksi.
 -- ============================================================
 
-local VERIFIED_DISPLAY = "TALON"
+local VERIFIED_DISPLAY = "Jiikakamulasatu"
 local VERIFIED_EMOJI   = "<:TALON:1555710652029599894>"
 
 local function GetVerifiedName(playerName)
@@ -245,7 +243,9 @@ local EventImageURL = {
     ["Wintertusk Mammofin"]     = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/WintertuskMammofin.png",
     ["Pyrocoil"]                = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/Pyrocoil.png",
     ["CharybdisBossEvent"]      = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/CharybdisBossEvent.png",
-    ["Stronger Sky Winds"]     = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/Kapal-Terbank.png",
+    ["Sky Winds"]               = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/Kapal-Terbank-2.png",
+    ["Stronger Sky Winds"]      = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/Kapal-Terbank.png",
+    ["KAPAL PERGI"]             = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/budionosiregar.jpg",
     ["next"]                    = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/NEXTT.png",
     ["treasure hunt"]           = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/treasure.png",
     ["Crystal"]                 = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/crystal.png",
@@ -582,6 +582,23 @@ local EventHuntData = {
         color        = 10181046,
         emoji        = "🌪️",
         thumbUrl     = EventImageURL["CharybdisBossEvent"],
+    },
+    {
+        textTriggers = {
+            "sky winds",
+            "sky winds!",
+            "sky winds.",
+            "sky winds?",
+            "sky winds has started",
+            "sky winds is active",
+        },
+        title        = "🌤️ Sky Winds Dimulai!",
+        description  = "Boosts luck and mutations chance at the Voyage event",
+        color        = 6724044,
+        emoji        = "🌤️",
+        thumbUrl     = EventImageURL["Sky Winds"],
+        isVoyage     = true,
+        isSkyWinds   = true,
     },
     {
         textTriggers = {
@@ -1395,7 +1412,7 @@ local function SendWebhook(title, description, color, fields, imageUrl, thumbUrl
     local f = {}
     for _, v in ipairs(fields) do table.insert(f, v) end
     PostWebhook(WEBHOOK_URL, {
-        username   = "SERVER GADISSS",
+        username   = "GADISSSSS",
         avatar_url = WEBHOOK_AVATAR,
         content    = BuildContent(mention, captionType),
         embeds     = { BuildEmbed(title, description, color, f, imageUrl, thumbUrl) },
@@ -1416,7 +1433,7 @@ local function SendMonitorStartedWebhook(allPlayers, names)
     end
 
     PostWebhook(url, {
-        username   = "SERVER GADISSS",
+        username   = "SERVER GADISSSSS",
         avatar_url = WEBHOOK_AVATAR,
         embeds     = { BuildEmbed(
             EMOJI_STARTER .. " Monitor Started",
@@ -1439,9 +1456,9 @@ local function SendMonitorStoppedWebhook()
     end
 
     PostWebhook(url, {
-        username   = "SERVER GADISSS",
+        username   = "SERVER GADISSSSS",
         avatar_url = WEBHOOK_AVATAR,
-        embeds     = { { title = "🔴 WEBHOOK SERVER GADIS off dulu, silahkan cek akun masing masing" } },
+        embeds     = { { title = "🔴 WEBHOOK SERVER GADISSSSS off dulu, silahkan cek akun masing masing" } },
     }, true)
 end
 
@@ -1558,7 +1575,7 @@ local function ScheduleEventEndNotification(eventData, eventStartTime)
                       value = "<t:" .. tostring(nextEventTime) .. ":t> • <t:" .. tostring(nextEventTime) .. ":R>", inline = true },
                 },
                 nil,
-                EventImageURL["next"],
+                ((eventData.isSkyWinds or eventData.isStrongerSkyWinds) and EventImageURL["KAPAL PERGI"] or EventImageURL["next"]),
                 "M B G Event Monitor",
                 { name = EMOJI_EVENTTAG .. " Event Hunt Alert",
                   icon_url = WEBHOOK_AVATAR ~= "" and WEBHOOK_AVATAR or nil }
@@ -1567,10 +1584,10 @@ local function ScheduleEventEndNotification(eventData, eventStartTime)
     end)
 end
 
-local function GetStrongerSkyWindsDescription()
-    -- Ambil Description langsung dari ModuleScript event di ReplicatedStorage.
+local function GetVoyageWindDescription(eventModuleName)
+    -- Ambil Description dari ModuleScript event yang sesuai di ReplicatedStorage.
     local eventsFolder = ReplicatedStorage:FindFirstChild("Events")
-    local eventModule = eventsFolder and eventsFolder:FindFirstChild("Stronger Sky Winds")
+    local eventModule = eventsFolder and eventsFolder:FindFirstChild(eventModuleName)
     if not eventModule or not eventModule:IsA("ModuleScript") then
         return nil
     end
@@ -1591,8 +1608,9 @@ local function SendEventWebhook(eventData, rawText)
 
     local embedDescription = eventData.description
     if eventData.isStrongerSkyWinds then
-        -- Prioritaskan Description dari ReplicatedStorage.Events["Stronger Sky Winds"].
-        embedDescription = GetStrongerSkyWindsDescription() or eventData.description
+        embedDescription = GetVoyageWindDescription("Stronger Sky Winds") or eventData.description
+    elseif eventData.isSkyWinds then
+        embedDescription = GetVoyageWindDescription("Sky Winds") or eventData.description
     elseif eventData.isVoyage and rawText and rawText ~= "" then
         embedDescription = rawText
     end
@@ -1685,6 +1703,12 @@ local _hookedLabels = {}
 local LabelEventState = {}
 
 local function MatchEventText(lower, evData)
+    -- Sky Winds dan Stronger Sky Winds adalah dua event berbeda.
+    -- Cegah trigger umum "sky winds" menangkap nama Stronger Sky Winds.
+    if evData.isSkyWinds and lower:find("stronger sky winds", 1, true) then
+        return false
+    end
+
     -- Trigger eksplisit dari EventHuntData.
     -- Untuk event Elemental, semua trigger aktif di DB mengandung "elemental",
     -- sehingga kata "storm" saja tidak pernah cukup untuk memicu webhook.
@@ -2894,7 +2918,7 @@ local function StartMonitoring()
                 LeaveTimers[pId] = nil
                 local notBackContent = BuildContent(mentionStr, "notback")
                 PostWebhook(WEBHOOK_URL, {
-                    username   = "SERVER GADISSS",
+                    username   = "SERVER GADISSSSS",
                     avatar_url = WEBHOOK_AVATAR,
                     content    = notBackContent,
                     embeds     = { BuildEmbed(EMOJI_NOTBACK .. " Player Tidak Kembali", "Pemain ini belum balik lagi ke server, semoga aman ya~", TierColors.NotBack, {
@@ -2949,7 +2973,7 @@ local function CreateUI()
     topBarFix.BackgroundColor3 = Color3.fromRGB(30, 30, 30); topBarFix.BorderSizePixel = 0; topBarFix.Parent = topBar
 
     local title = Instance.new("TextLabel")
-    title.Text = "🎣 Main Bareng Gengz Monitor (25 Nov 26)"; title.Size = UDim2.new(1, -80, 1, 0); title.Position = UDim2.new(0, 10, 0, 0)
+    title.Text = "🎣 Main Bareng Gengz Monitor (30 Nov 26)"; title.Size = UDim2.new(1, -80, 1, 0); title.Position = UDim2.new(0, 10, 0, 0)
     title.BackgroundTransparency = 1; title.TextColor3 = Color3.fromRGB(255, 255, 255)
     title.Font = Enum.Font.GothamBold; title.TextSize = 13; title.TextXAlignment = Enum.TextXAlignment.Left; title.Parent = topBar
 
