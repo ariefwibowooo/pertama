@@ -1485,7 +1485,7 @@ local function SendMonitorStoppedWebhook()
     PostWebhook(url, {
         username   = "SERVER BANG DULLL",
         avatar_url = WEBHOOK_AVATAR,
-        embeds     = { { title = "🔴 WEBHOOK SERVER " .. SERVER_NAME .. " off dulu, silahkan cek akun masing masing" } },
+        embeds     = { { title = "🔴 WEBHOOK " .. SERVER_NAME .. " off dulu, silahkan cek akun masing masing" } },
     }, true)
 end
 
@@ -1676,91 +1676,99 @@ local ANOMALY_ISLAND_COORDINATES = {
     { name = "Treasure Room", position = Vector3.new(-3600.50, -267.07, -1557.50) },
 }
 
--- Membaca posisi aktual Model Tear melalui Pivot/WorldPivot.
--- Pulau ditentukan dari titik SpawnLocation terdekat pada bidang X-Z,
--- sehingga perbedaan ketinggian (Y) tidak membuat hasil salah.
--- Mencari Model Tear dengan dua jalur:
--- 1) Jalur utama: Workspace > AnomalyTears > Tear.
--- 2) Fallback: pencarian otomatis pada descendants Workspace, dengan nama Model "Tear".
--- Pencarian hanya berjalan saat event spawn diproses, bukan loop permanen.
-local function FindAnomalyTearModel()
-    local tearsFolder = Workspace:FindFirstChild("AnomalyTears")
-
-    -- Cara pertama: lokasi objek sesuai hierarchy yang diketahui.
-    if tearsFolder then
-        local directTear = tearsFolder:FindFirstChild("Tear")
-        if directTear and directTear:IsA("Model") then
-            return directTear
-        end
-
-        -- Fallback lokal: jika Tear berada di dalam subfolder.
-        for _, descendant in ipairs(tearsFolder:GetDescendants()) do
-            if descendant.Name == "Tear" and descendant:IsA("Model") then
-                return descendant
-            end
-        end
+-- Membaca posisi Tear dengan retry terbatas dan beberapa jalur pencarian.
+-- Jalur 1: Workspace > AnomalyTears > Tear (jalur utama).
+-- Jalur 2: cari descendant bernama Tear di dalam AnomalyTears.
+-- Jalur 3: fallback scan Workspace jika folder belum direplikasi/berubah struktur.
+-- Retry maksimal 10 detik hanya ketika event spawn terdeteksi.
+local function GetAnomalyTearIsland()
+    local function isTearObject(obj)
+        return obj and obj.Name == "Tear" and (obj:IsA("Model") or obj:IsA("BasePart"))
     end
 
-    return nil
-end
+    local function findTear()
+        local tearsFolder = Workspace:FindFirstChild("AnomalyTears")
 
-local function GetAnomalyTearIsland()
-    -- Beri waktu maksimal 10 detik agar objek sempat direplikasi ke client.
-    -- Selama menunggu, cek jalur utama dan fallback lokal setiap 0,2 detik.
-    local tear = nil
+        -- Jalur 1: nama anak langsung.
+        if tearsFolder then
+            local direct = tearsFolder:FindFirstChild("Tear")
+            if isTearObject(direct) then
+                return direct, "direct"
+            end
+
+            -- Jalur 2: struktur bertingkat di dalam folder AnomalyTears.
+            for _, obj in ipairs(tearsFolder:GetDescendants()) do
+                if isTearObject(obj) then
+                    return obj, "folder-descendant"
+                end
+            end
+        end
+
+        -- Jalur 3: fallback global, dibatasi pada objek bernama Tear.
+        -- Menghindari ketergantungan mutlak pada nama folder AnomalyTears.
+        for _, obj in ipairs(Workspace:GetDescendants()) do
+            if isTearObject(obj) then
+                return obj, "workspace-fallback"
+            end
+        end
+
+        return nil, "not-found"
+    end
+
+    local function getPosition(obj)
+        if not obj then return nil end
+        local ok, position = pcall(function()
+            if obj:IsA("Model") then
+                return obj:GetPivot().Position
+            end
+            return obj.Position
+        end)
+        if ok and typeof(position) == "Vector3" then
+            return position
+        end
+        return nil
+    end
+
+    local function matchIsland(position)
+        if not position then return nil end
+        local nearestName = nil
+        local nearestDistanceSquared = math.huge
+
+        for _, islandData in ipairs(ANOMALY_ISLAND_COORDINATES) do
+            local dx = position.X - islandData.position.X
+            local dz = position.Z - islandData.position.Z
+            local distanceSquared = dx * dx + dz * dz
+            if distanceSquared < nearestDistanceSquared then
+                nearestDistanceSquared = distanceSquared
+                nearestName = islandData.name
+            end
+        end
+
+        return nearestName
+    end
+
     local deadline = os.clock() + 10
+    local lastMethod = "not-found"
 
     repeat
-        tear = FindAnomalyTearModel()
+        local tear, method = findTear()
+        lastMethod = method
         if tear then
-            break
-        end
-
-        if os.clock() < deadline then
-            task.wait(0.2)
-        end
-    until os.clock() >= deadline
-
-    -- Cara kedua/terakhir: auto-detection satu kali di seluruh Workspace.
-    -- Ini hanya dilakukan jika pencarian folder AnomalyTears gagal.
-    if not tear then
-        warn("[M B G DEBUG] Jalur utama gagal. Menjalankan fallback auto-detection Workspace...")
-        for _, descendant in ipairs(Workspace:GetDescendants()) do
-            if descendant.Name == "Tear" and descendant:IsA("Model") then
-                tear = descendant
-                break
+            local position = getPosition(tear)
+            local islandName = matchIsland(position)
+            if islandName then
+                print(string.format(
+                    "[MBG Anomaly Tear] Lokasi terdeteksi: %s | metode: %s | XYZ: %.2f, %.2f, %.2f",
+                    islandName, method, position.X, position.Y, position.Z
+                ))
+                return islandName
             end
         end
-    end
+        task.wait(0.2)
+    until os.clock() >= deadline
 
-    if not tear then
-        warn("[M B G DEBUG] Model Tear tidak ditemukan setelah menunggu 10 detik dan menjalankan fallback Workspace.")
-        return "Lokasi tidak terbaca"
-    end
-
-    local ok, tearPosition = pcall(function()
-        return tear:GetPivot().Position
-    end)
-    if not ok or not tearPosition then
-        warn("[M B G DEBUG] Posisi/Pivot Model Anomaly Tear gagal dibaca.")
-        return "Lokasi tidak terbaca"
-    end
-
-    local nearestName = nil
-    local nearestDistanceSquared = math.huge
-
-    for _, islandData in ipairs(ANOMALY_ISLAND_COORDINATES) do
-        local dx = tearPosition.X - islandData.position.X
-        local dz = tearPosition.Z - islandData.position.Z
-        local distanceSquared = dx * dx + dz * dz
-        if distanceSquared < nearestDistanceSquared then
-            nearestDistanceSquared = distanceSquared
-            nearestName = islandData.name
-        end
-    end
-
-    warn("[M B G DEBUG] Tear terdeteksi di posisi: " .. tostring(tearPosition) .. " | Pulau terdekat: " .. tostring(nearestName))
-    return nearestName or "Lokasi tidak terbaca"
+    warn("[MBG Anomaly Tear] Tear tidak ditemukan setelah 10 detik. Metode terakhir: " .. tostring(lastMethod))
+    return "Lokasi tidak terbaca"
 end
 
 local function SendEventWebhook(eventData, rawText)
@@ -3154,7 +3162,7 @@ local function CreateUI()
     topBarFix.BackgroundColor3 = Color3.fromRGB(30, 30, 30); topBarFix.BorderSizePixel = 0; topBarFix.Parent = topBar
 
     local title = Instance.new("TextLabel")
-    title.Text = "🎣 Main Bareng Gengz Monitor (1 Dec 26)"; title.Size = UDim2.new(1, -80, 1, 0); title.Position = UDim2.new(0, 10, 0, 0)
+    title.Text = "🎣 Main Bareng Gengz Monitor (2 Dec 26)"; title.Size = UDim2.new(1, -80, 1, 0); title.Position = UDim2.new(0, 10, 0, 0)
     title.BackgroundTransparency = 1; title.TextColor3 = Color3.fromRGB(255, 255, 255)
     title.Font = Enum.Font.GothamBold; title.TextSize = 13; title.TextXAlignment = Enum.TextXAlignment.Left; title.Parent = topBar
 
