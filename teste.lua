@@ -11,7 +11,7 @@ local TweenService               = game:GetService("TweenService")
 local Workspace                  = game:GetService("Workspace")
 
 local WEBHOOK_URL                = ""
-local SERVER_NAME                = "GADISSSSS" -- Nama server cukup diubah dari sini
+local SERVER_NAME                = "BANG DULLL" -- Nama server cukup diubah dari sini
 local WEBHOOK_STATS              = "" -- NOTE: dipertahankan sebagai fallback URL buat "Check Player On Server"
                                       -- kalau WEBHOOK_CHECKPLAYER kosong. Embed rekap otomatis "Server Stats"
                                       -- yang dulu numpang di sini SUDAH DIHAPUS sesuai request.
@@ -1439,7 +1439,7 @@ local function SendWebhook(title, description, color, fields, imageUrl, thumbUrl
     local f = {}
     for _, v in ipairs(fields) do table.insert(f, v) end
     PostWebhook(WEBHOOK_URL, {
-        username   = "GADISSSSS",
+        username   = "BANG DULLL",
         avatar_url = WEBHOOK_AVATAR,
         content    = BuildContent(mention, captionType),
         embeds     = { BuildEmbed(title, description, color, f, imageUrl, thumbUrl) },
@@ -1460,7 +1460,7 @@ local function SendMonitorStartedWebhook(allPlayers, names)
     end
 
     PostWebhook(url, {
-        username   = "SERVER GADISSSSS",
+        username   = "SERVER BANG DULLL",
         avatar_url = WEBHOOK_AVATAR,
         embeds     = { BuildEmbed(
             EMOJI_STARTER .. " Monitor Started",
@@ -1483,9 +1483,9 @@ local function SendMonitorStoppedWebhook()
     end
 
     PostWebhook(url, {
-        username   = "SERVER GADISSSSS",
+        username   = "SERVER BANG DULLL",
         avatar_url = WEBHOOK_AVATAR,
-        embeds     = { { title = "🔴 WEBHOOK " .. SERVER_NAME .. " OFF dulu, silahkan cek akun masing masing" } },
+        embeds     = { { title = "🔴 WEBHOOK " .. SERVER_NAME .. " off dulu, silahkan cek akun masing masing" } },
     }, true)
 end
 
@@ -1679,14 +1679,62 @@ local ANOMALY_ISLAND_COORDINATES = {
 -- Membaca posisi aktual Model Tear melalui Pivot/WorldPivot.
 -- Pulau ditentukan dari titik SpawnLocation terdekat pada bidang X-Z,
 -- sehingga perbedaan ketinggian (Y) tidak membuat hasil salah.
-local function GetAnomalyTearIsland()
+-- Mencari Model Tear dengan dua jalur:
+-- 1) Jalur utama: Workspace > AnomalyTears > Tear.
+-- 2) Fallback: pencarian otomatis pada descendants Workspace, dengan nama Model "Tear".
+-- Pencarian hanya berjalan saat event spawn diproses, bukan loop permanen.
+local function FindAnomalyTearModel()
     local tearsFolder = Workspace:FindFirstChild("AnomalyTears")
-    if not tearsFolder then
-        return "Lokasi tidak terbaca"
+
+    -- Cara pertama: lokasi objek sesuai hierarchy yang diketahui.
+    if tearsFolder then
+        local directTear = tearsFolder:FindFirstChild("Tear")
+        if directTear and directTear:IsA("Model") then
+            return directTear
+        end
+
+        -- Fallback lokal: jika Tear berada di dalam subfolder.
+        for _, descendant in ipairs(tearsFolder:GetDescendants()) do
+            if descendant.Name == "Tear" and descendant:IsA("Model") then
+                return descendant
+            end
+        end
     end
 
-    local tear = tearsFolder:FindFirstChild("Tear")
-    if not tear or not tear:IsA("Model") then
+    return nil
+end
+
+local function GetAnomalyTearIsland()
+    -- Beri waktu maksimal 10 detik agar objek sempat direplikasi ke client.
+    -- Selama menunggu, cek jalur utama dan fallback lokal setiap 0,2 detik.
+    local tear = nil
+    local deadline = os.clock() + 10
+
+    repeat
+        tear = FindAnomalyTearModel()
+        if tear then
+            break
+        end
+
+        if os.clock() < deadline then
+            task.wait(0.2)
+        end
+    until os.clock() >= deadline
+
+    -- Cara kedua/terakhir: auto-detection satu kali di seluruh Workspace.
+    -- Ini hanya dilakukan jika pencarian folder AnomalyTears gagal.
+    if not tear then
+        warn("[M B G DEBUG] Jalur utama gagal. Menjalankan fallback auto-detection Workspace...")
+        for _, descendant in ipairs(Workspace:GetDescendants()) do
+            if descendant.Name == "Tear" and descendant:IsA("Model") then
+                tear = descendant
+                break
+            end
+        end
+    end
+
+    if not tear then
+        warn("[M B G DEBUG] Model Tear tidak ditemukan setelah menunggu 10 detik dan menjalankan fallback Workspace.")
         return "Lokasi tidak terbaca"
     end
 
@@ -1694,6 +1742,7 @@ local function GetAnomalyTearIsland()
         return tear:GetPivot().Position
     end)
     if not ok or not tearPosition then
+        warn("[M B G DEBUG] Posisi/Pivot Model Anomaly Tear gagal dibaca.")
         return "Lokasi tidak terbaca"
     end
 
@@ -1710,6 +1759,7 @@ local function GetAnomalyTearIsland()
         end
     end
 
+    warn("[M B G DEBUG] Tear terdeteksi di posisi: " .. tostring(tearPosition) .. " | Pulau terdekat: " .. tostring(nearestName))
     return nearestName or "Lokasi tidak terbaca"
 end
 
@@ -3049,7 +3099,7 @@ local function StartMonitoring()
                 LeaveTimers[pId] = nil
                 local notBackContent = BuildContent(mentionStr, "notback")
                 PostWebhook(WEBHOOK_URL, {
-                    username   = "SERVER GADISSSSS",
+                    username   = "SERVER BANG DULLL",
                     avatar_url = WEBHOOK_AVATAR,
                     content    = notBackContent,
                     embeds     = { BuildEmbed(EMOJI_NOTBACK .. " Player Tidak Kembali", "Pemain ini belum balik lagi ke server, semoga aman ya~", TierColors.NotBack, {
@@ -3104,7 +3154,7 @@ local function CreateUI()
     topBarFix.BackgroundColor3 = Color3.fromRGB(30, 30, 30); topBarFix.BorderSizePixel = 0; topBarFix.Parent = topBar
 
     local title = Instance.new("TextLabel")
-    title.Text = "🎣 Main Bareng Gengz Monitor (30 Nov 26)"; title.Size = UDim2.new(1, -80, 1, 0); title.Position = UDim2.new(0, 10, 0, 0)
+    title.Text = "🎣 Main Bareng Gengz Monitor (1 Dec 26)"; title.Size = UDim2.new(1, -80, 1, 0); title.Position = UDim2.new(0, 10, 0, 0)
     title.BackgroundTransparency = 1; title.TextColor3 = Color3.fromRGB(255, 255, 255)
     title.Font = Enum.Font.GothamBold; title.TextSize = 13; title.TextXAlignment = Enum.TextXAlignment.Left; title.Parent = topBar
 
