@@ -1698,7 +1698,13 @@ local function SendEventWebhook(eventData, rawText)
     if eventData.isAnomalySpawn then
         local islandName = GetAnomalyTearIsland()
         embedDescription = "Ada Anomaly Tear baru muncul di **" .. islandName .. "**, gas cari 🌀"
-        table.insert(eventFields, { name = "📍 LOKASI", value = "**" .. islandName .. "**", inline = false })
+
+        -- Format khusus Anomaly Tear: lokasi lalu identitas server.
+        -- SERVER_NAME diatur sekali di bagian konfigurasi atas script.
+        eventFields = {
+            { name = "📍 LOKASI", value = "**" .. islandName .. "**", inline = false },
+            { name = "🌐 SERVER", value = "**# " .. SERVER_NAME .. "**", inline = false },
+        }
     elseif eventData.isAnomalyFound then
         -- Notifikasi claim memakai teks asli agar username penemu tetap terlihat.
         eventFields = {}
