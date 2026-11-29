@@ -1485,7 +1485,7 @@ local function SendMonitorStoppedWebhook()
     PostWebhook(url, {
         username   = "SERVER BANG DULLL",
         avatar_url = WEBHOOK_AVATAR,
-        embeds     = { { title = "🔴 WEBHOOK SERVER BANG DUL off dulu, silahkan cek akun masing masing" } },
+        embeds     = { { title = "🔴 WEBHOOK " .. SERVER_NAME .. " OFF dulu, silahkan cek akun masing masing" } },
     }, true)
 end
 
@@ -1629,50 +1629,88 @@ local function GetVoyageWindDescription(eventModuleName)
     return nil
 end
 
--- Cari nama pulau dari posisi Tear aktif. Koordinat hanya dipakai internal;
--- tidak pernah ditampilkan pada embed. Model pulau diambil dari Workspace.Islands.
+-- LOCAL COORDINATE ISLAND
+-- Referensi diambil dari SpawnLocation pada file Place_121864768012064_Inst_1_181472.rbxmx.
+-- Beberapa pulau memiliki lebih dari satu titik spawn; semuanya dipakai sebagai referensi.
+-- Data ini statis dan ringan: tidak melakukan scanning map/Workspace berulang.
+local ANOMALY_ISLAND_COORDINATES = {
+    { name = "Stingray Shores", position = Vector3.new(-2131.92, 3.25, -585.08) },
+    { name = "Stingray Shores", position = Vector3.new(-2043.58, 3.25, -587.40) },
+    { name = "Underwater City", position = Vector3.new(-3183.36, -639.34, -10232.15) },
+    { name = "Sacred Temple", position = Vector3.new(1485.81, 7.38, -545.26) },
+    { name = "Elemental Island", position = Vector3.new(-664.60, 8.92, 5155.18) },
+    { name = "Volcanic Cavern", position = Vector3.new(1104.08, 85.35, -10280.93) },
+    { name = "Copper Canyon", position = Vector3.new(-4097.76, 4.23, 644.88) },
+    { name = "Kohana", position = Vector3.new(-643.82, 15.54, 627.41) },
+    { name = "Fisherman Island", position = Vector3.new(36.89, 9.38, 2810.64) },
+    { name = "Fisherman Island", position = Vector3.new(43.64, 9.38, 2813.23) },
+    { name = "Fisherman Island", position = Vector3.new(22.41, 9.38, 2813.26) },
+    { name = "Fisherman Island", position = Vector3.new(29.16, 9.38, 2810.67) },
+    { name = "Fisherman Island", position = Vector3.new(33.34, 9.28, 2816.63) },
+    { name = "Ancient Jungle", position = Vector3.new(1313.08, 7.32, -177.61) },
+    { name = "Copper Canyon Mines", position = Vector3.new(-4166.57, -553.67, 534.75) },
+    { name = "Throne Door", position = Vector3.new(-854.65, 114.47, 5722.65) },
+    { name = "Throne Room", position = Vector3.new(-1235.21, -853.95, 5502.46) },
+    { name = "Kohana Volcano", position = Vector3.new(-511.57, 17.54, 155.35) },
+    { name = "Christmas Island", position = Vector3.new(675.18, 4.58, 1569.66) },
+    { name = "Esoteric Grove", position = Vector3.new(2425.69, -1152.83, 1299.00) },
+    { name = "Highwind Isles", position = Vector3.new(469.31, 1898.20, -5666.39) },
+    { name = "Lava Basin", position = Vector3.new(1022.46, 85.33, -10243.87) },
+    { name = "Coral Reefs", position = Vector3.new(-2794.43, 8.75, 2094.07) },
+    { name = "Aquarium Lobby", position = Vector3.new(-3039.67, -624.68, -10559.68) },
+    { name = "Planetary Observatory", position = Vector3.new(385.32, 0.95, 2147.27) },
+    { name = "Crater Island", position = Vector3.new(974.13, 6.86, 4892.22) },
+    { name = "Sewers", position = Vector3.new(-1416.59, -1044.11, -10411.43) },
+    { name = "Sisyphus Statue", position = Vector3.new(-3693.86, -136.07, -1039.79) },
+    { name = "Crystalline Passage", position = Vector3.new(6150.77, -432.15, 3911.01) },
+    { name = "Cloudstone Temple", position = Vector3.new(287.66, 689.60, -5573.16) },
+    { name = "Tropical Grove", position = Vector3.new(-2038.55, 5.77, 3666.05) },
+    { name = "Gloomcap Grotto", position = Vector3.new(5827.20, -860.31, 12328.27) },
+    { name = "Pirate Cove", position = Vector3.new(3330.58, 3.72, 3540.44) },
+    { name = "Esoteric Depths", position = Vector3.new(3195.03, -1303.23, 1457.35) },
+    { name = "Mariana Trench", position = Vector3.new(-9275.94, -242.72, -85.76) },
+    { name = "Leviathan's Den", position = Vector3.new(3440.36, -287.78, 3383.97) },
+    { name = "Crystal Depths", position = Vector3.new(5751.37, -904.22, 15403.16) },
+    { name = "Ancient Ruin", position = Vector3.new(6050.19, -553.50, 4444.11) },
+    { name = "Pirate Treasure Room", position = Vector3.new(3344.25, -299.08, 3119.92) },
+    { name = "Treasure Room", position = Vector3.new(-3600.50, -267.07, -1557.50) },
+}
+
+-- Membaca posisi aktual Model Tear melalui Pivot/WorldPivot.
+-- Pulau ditentukan dari titik SpawnLocation terdekat pada bidang X-Z,
+-- sehingga perbedaan ketinggian (Y) tidak membuat hasil salah.
 local function GetAnomalyTearIsland()
-    local islandsFolder = Workspace:FindFirstChild("Islands")
     local tearsFolder = Workspace:FindFirstChild("AnomalyTears")
-    if not islandsFolder or not tearsFolder then return "Unknown Area" end
-
-    -- Notifikasi spawn dapat muncul sedikit lebih dulu daripada model Tear.
-    local tear
-    for _ = 1, 20 do
-        tear = tearsFolder:FindFirstChild("Tear")
-        if tear and tear:IsA("Model") then break end
-        task.wait(0.15)
+    if not tearsFolder then
+        return "Lokasi tidak terbaca"
     end
-    if not tear or not tear:IsA("Model") then return "Unknown Area" end
 
-    local okPivot, tearPosition = pcall(function()
+    local tear = tearsFolder:FindFirstChild("Tear")
+    if not tear or not tear:IsA("Model") then
+        return "Lokasi tidak terbaca"
+    end
+
+    local ok, tearPosition = pcall(function()
         return tear:GetPivot().Position
     end)
-    if not okPivot or not tearPosition then return "Unknown Area" end
+    if not ok or not tearPosition then
+        return "Lokasi tidak terbaca"
+    end
 
-    local bestName, bestDistance = nil, math.huge
-    for _, island in ipairs(islandsFolder:GetChildren()) do
-        if island:IsA("Model") then
-            local okBox, boxCFrame, boxSize = pcall(function()
-                return island:GetBoundingBox()
-            end)
-            if okBox and boxCFrame and boxSize then
-                local localPosition = boxCFrame:PointToObjectSpace(tearPosition)
-                local half = boxSize * 0.5
-                local dx = math.max(math.abs(localPosition.X) - half.X, 0)
-                local dz = math.max(math.abs(localPosition.Z) - half.Z, 0)
-                local distance = math.sqrt(dx * dx + dz * dz)
-                if distance < bestDistance then
-                    bestDistance = distance
-                    bestName = island.Name
-                end
-            end
+    local nearestName = nil
+    local nearestDistanceSquared = math.huge
+
+    for _, islandData in ipairs(ANOMALY_ISLAND_COORDINATES) do
+        local dx = tearPosition.X - islandData.position.X
+        local dz = tearPosition.Z - islandData.position.Z
+        local distanceSquared = dx * dx + dz * dz
+        if distanceSquared < nearestDistanceSquared then
+            nearestDistanceSquared = distanceSquared
+            nearestName = islandData.name
         end
     end
 
-    -- Hindari memberi label pulau yang jauh jika Tear berada di area laut/luar map.
-    if bestName and bestDistance <= 250 then return bestName end
-    return "Unknown Area"
+    return nearestName or "Lokasi tidak terbaca"
 end
 
 local function SendEventWebhook(eventData, rawText)
@@ -1699,11 +1737,10 @@ local function SendEventWebhook(eventData, rawText)
         local islandName = GetAnomalyTearIsland()
         embedDescription = "Ada Anomaly Tear baru muncul di **" .. islandName .. "**, gas cari 🌀"
 
-        -- Format khusus Anomaly Tear: lokasi lalu identitas server.
-        -- SERVER_NAME diatur sekali di bagian konfigurasi atas script.
+        -- Lokasi berasal dari pencocokan posisi Tear dengan LOCAL COORDINATE ISLAND.
         eventFields = {
             { name = "📍 LOKASI", value = "**" .. islandName .. "**", inline = false },
-            { name = "🌐 SERVER", value = "**# " .. SERVER_NAME .. "**", inline = false },
+            { name = "🌐 SERVER", value = "**" .. SERVER_NAME .. "**", inline = false },
         }
     elseif eventData.isAnomalyFound then
         -- Notifikasi claim memakai teks asli agar username penemu tetap terlihat.
@@ -3067,7 +3104,7 @@ local function CreateUI()
     topBarFix.BackgroundColor3 = Color3.fromRGB(30, 30, 30); topBarFix.BorderSizePixel = 0; topBarFix.Parent = topBar
 
     local title = Instance.new("TextLabel")
-    title.Text = "🎣 Main Bareng Gengz Monitor (1 Dec 26)"; title.Size = UDim2.new(1, -80, 1, 0); title.Position = UDim2.new(0, 10, 0, 0)
+    title.Text = "🎣 Main Bareng Gengz Monitor (30 Nov 26)"; title.Size = UDim2.new(1, -80, 1, 0); title.Position = UDim2.new(0, 10, 0, 0)
     title.BackgroundTransparency = 1; title.TextColor3 = Color3.fromRGB(255, 255, 255)
     title.Font = Enum.Font.GothamBold; title.TextSize = 13; title.TextXAlignment = Enum.TextXAlignment.Left; title.Parent = topBar
 
