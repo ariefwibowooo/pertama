@@ -1678,88 +1678,269 @@ local ANOMALY_ISLAND_COORDINATES = {
 
 -- Membaca koordinat Tear dari Workspace.AnomalyTears, lalu mencocokkannya
 -- dengan database koordinat pulau. Tidak menggunakan posisi avatar.
--- Menunggu maksimal 10 detik agar objek sempat tersedia setelah teks spawn muncul.
-local function GetAnomalyTearIsland(timeoutSeconds)
-    local deadline = os.clock() + (tonumber(timeoutSeconds) or 10)
-    local lastPosition = nil
-    local lastSource = "objek Tear belum ditemukan"
+-- Pencarian dibuat tahan terhadap perubahan hierarki dan keterlambatan replikasi.
 
-    repeat
-        local tearsFolder = Workspace:FindFirstChild("AnomalyTears")
-        local tear = nil
+local ANOMALY_LOCATION_TIMEOUT = 45       -- tunggu sampai 45 detik setelah teks spawn muncul
+local ANOMALY_LOCATION_POLL_INTERVAL = 0.40
 
-        if tearsFolder then
-            -- Prioritaskan jalur yang selama ini dipakai.
-            local direct = tearsFolder:FindFirstChild("Tear")
-            if direct and (direct:IsA("Model") or direct:IsA("BasePart")) then
-                tear = direct
-            else
-                -- Fallback: Tear mungkin berada lebih dalam di dalam folder.
-                for _, descendant in ipairs(tearsFolder:GetDescendants()) do
-                    if descendant.Name == "Tear"
-                        and (descendant:IsA("Model") or descendant:IsA("BasePart")) then
-                        tear = descendant
-                        break
-                    end
-                end
-            end
-        else
-            lastSource = "folder Workspace.AnomalyTears tidak ditemukan"
+local function IsFiniteCoordinate(value)
+    return type(value) == "number"
+        and value == value
+        and value ~= math.huge
+        and value ~= -math.huge
+end
+
+local function FindAnomalyTearsFolder()
+    -- Jalur cepat: folder langsung di Workspace.
+    local folder = Workspace:FindFirstChild("AnomalyTears")
+    if folder then return folder end
+
+    -- Fallback: folder mungkin berada di dalam container lain.
+    folder = Workspace:FindFirstChild("AnomalyTears", true)
+    if folder then return folder end
+
+    -- Fallback case-insensitive untuk variasi kapitalisasi nama folder.
+    for _, descendant in ipairs(Workspace:GetDescendants()) do
+        local name = string.lower(tostring(descendant.Name or ""))
+        if name == "anomalytears" or name == "anomaly tears" then
+            return descendant
         end
-
-        if tear then
-            local ok, position = pcall(function()
-                if tear:IsA("BasePart") then
-                    return tear.Position
-                end
-                return tear:GetPivot().Position
-            end)
-
-            if ok and position and position.X == position.X
-                and position.Y == position.Y and position.Z == position.Z then
-                lastPosition = position
-                break
-            else
-                lastSource = "objek Tear ditemukan tetapi koordinat gagal dibaca"
-            end
-        end
-
-        if os.clock() < deadline then
-            task.wait(0.25)
-        end
-    until os.clock() >= deadline
-
-    if not lastPosition then
-        warn("[MBG Anomaly Tear] Gagal membaca koordinat: " .. lastSource)
-        return "Lokasi tidak terbaca"
     end
 
+    return nil
+end
+
+local function FindTearObject()
+    local tearsFolder = FindAnomalyTearsFolder()
+
+    if tearsFolder then
+        -- Prioritaskan anak bernama persis "Tear".
+        local direct = tearsFolder:FindFirstChild("Tear")
+        if direct then return direct end
+
+        -- Cari Tear di semua kedalaman folder, tanpa bergantung pada kelasnya.
+        for _, descendant in ipairs(tearsFolder:GetDescendants()) do
+            local name = string.lower(tostring(descendant.Name or ""))
+            if name == "tear" or name == "anomalytear" or name == "anomaly tear" then
+                return descendant
+            end
+        end
+
+        -- Fallback apabila nama model berubah, tetapi bagian Rift masih ada.
+        for _, descendant in ipairs(tearsFolder:GetDescendants()) do
+            if descendant:IsA("BasePart") and string.lower(descendant.Name) == "rift" then
+                local ancestor = descendant.Parent
+                while ancestor and ancestor ~= tearsFolder do
+                    if ancestor:IsA("Model") then
+                        return ancestor
+                    end
+                    ancestor = ancestor.Parent
+                end
+                return descendant
+            end
+        end
+    end
+
+    -- Fallback terakhir: cari objek Tear langsung dari seluruh Workspace.
+    -- Ini juga menangani folder AnomalyTears yang terlambat direplikasi.
+    for _, descendant in ipairs(Workspace:GetDescendants()) do
+        local name = string.lower(tostring(descendant.Name or ""))
+        if name == "tear" or name == "anomalytear" or name == "anomaly tear" then
+            return descendant
+        end
+    end
+
+    return nil
+end
+
+local function GetTearPositionCandidates(tear)
+    local candidates = {}
+    local seen = {}
+
+    local function AddCandidate(value, source)
+        local position = value
+        if typeof(position) == "CFrame" then
+            position = position.Position
+        end
+
+        if typeof(position) ~= "Vector3" then return end
+        if not IsFiniteCoordinate(position.X)
+            or not IsFiniteCoordinate(position.Y)
+            or not IsFiniteCoordinate(position.Z) then
+            return
+        end
+
+        local key = string.format("%.3f|%.3f|%.3f", position.X, position.Y, position.Z)
+        if seen[key] then return end
+        seen[key] = true
+        table.insert(candidates, { position = position, source = source })
+    end
+
+    local function TryRead(source, callback)
+        local ok, value = pcall(callback)
+        if ok then AddCandidate(value, source) end
+    end
+
+    -- Tear bisa berupa BasePart, Model, atau container dengan BasePart di dalamnya.
+    if tear:IsA("BasePart") then
+        TryRead("BasePart.Position", function() return tear.Position end)
+    end
+
+    if tear:IsA("Model") then
+        -- WorldPivot dibaca eksplisit karena ini adalah koordinat yang terlihat di Dex.
+        TryRead("Model.WorldPivot", function() return tear.WorldPivot end)
+        TryRead("Model:GetPivot()", function() return tear:GetPivot() end)
+        TryRead("Model.PrimaryPart", function()
+            local primary = tear.PrimaryPart
+            return primary and primary.Position or nil
+        end)
+    end
+
+    -- Prioritaskan part Rift (PrimaryPart pada tampilan Dex yang dikirim sebelumnya).
+    -- Setelah itu gunakan semua BasePart di dalam objek sebagai fallback.
+    local descendants = {}
+    local okDesc, resultDesc = pcall(function() return tear:GetDescendants() end)
+    if okDesc and type(resultDesc) == "table" then
+        descendants = resultDesc
+    end
+
+    for _, descendant in ipairs(descendants) do
+        if descendant:IsA("BasePart")
+            and string.lower(descendant.Name) == "rift" then
+            TryRead("Descendant Rift.Position", function() return descendant.Position end)
+        end
+    end
+
+    for _, descendant in ipairs(descendants) do
+        if descendant:IsA("BasePart") then
+            TryRead("Descendant " .. descendant.Name .. ".Position", function()
+                return descendant.Position
+            end)
+        end
+    end
+
+    return candidates
+end
+
+local function GetNearestIslandForPosition(position)
     local nearestName = nil
     local nearestDistanceSquared = math.huge
+
     for _, islandData in ipairs(ANOMALY_ISLAND_COORDINATES) do
-        local dx = lastPosition.X - islandData.position.X
-        local dz = lastPosition.Z - islandData.position.Z
+        -- X/Z dipakai karena posisi Tear bisa berada di atas/bawah titik referensi pulau.
+        local dx = position.X - islandData.position.X
+        local dz = position.Z - islandData.position.Z
         local distanceSquared = dx * dx + dz * dz
+
         if distanceSquared < nearestDistanceSquared then
             nearestDistanceSquared = distanceSquared
             nearestName = islandData.name
         end
     end
 
-    if not nearestName then
-        warn(string.format(
-            "[MBG Anomaly Tear] Koordinat terbaca (%.2f, %.2f, %.2f), tetapi database pulau kosong",
-            lastPosition.X, lastPosition.Y, lastPosition.Z
-        ))
-        return "Lokasi tidak terbaca"
-    end
+    return nearestName, nearestDistanceSquared
+end
 
-    print(string.format(
-        "[MBG Anomaly Tear] Koordinat (%.2f, %.2f, %.2f) -> %s (jarak XZ %.2f)",
-        lastPosition.X, lastPosition.Y, lastPosition.Z,
-        nearestName, math.sqrt(nearestDistanceSquared)
+local function IsPlausibleTearPosition(position)
+    -- Semua titik pulau pada database berada jauh dari pusat (0, 0, 0).
+    -- Abaikan WorldPivot default yang kadang terbaca sebelum model selesai dimuat.
+    return math.abs(position.X) >= 50 or math.abs(position.Z) >= 50
+end
+
+local function GetAnomalyTearIsland(timeoutSeconds)
+    local timeout = tonumber(timeoutSeconds) or ANOMALY_LOCATION_TIMEOUT
+    local deadline = os.clock() + math.max(timeout, 1)
+    local lastReason = "objek Tear belum muncul di Workspace"
+    local lastObjectName = nil
+    local previousIsland = nil
+    local previousPosition = nil
+    local stableReads = 0
+
+    repeat
+        local okFind, tear = pcall(FindTearObject)
+
+        if okFind and tear then
+            local okName, fullName = pcall(function() return tear:GetFullName() end)
+            lastObjectName = okName and tostring(fullName) or tostring(tear.Name)
+
+            local okRead, candidates = pcall(GetTearPositionCandidates, tear)
+            if okRead and type(candidates) == "table" and #candidates > 0 then
+                local pollBestResult = nil
+
+                -- Bandingkan semua sumber posisi yang berhasil dibaca. Pilih yang
+                -- paling dekat dengan salah satu titik pulau pada database manual.
+                for _, candidate in ipairs(candidates) do
+                    if IsPlausibleTearPosition(candidate.position) then
+                        local islandName, distanceSquared = GetNearestIslandForPosition(candidate.position)
+                        if islandName and (not pollBestResult or distanceSquared < pollBestResult.distanceSquared) then
+                            pollBestResult = {
+                                islandName = islandName,
+                                distanceSquared = distanceSquared,
+                                position = candidate.position,
+                                source = candidate.source,
+                            }
+                        end
+                    end
+                end
+
+                if pollBestResult then
+                    -- Minta dua pembacaan berurutan yang konsisten agar posisi default
+                    -- sesaat ketika model baru direplikasi tidak langsung dianggap lokasi.
+                    local sameIsland = previousIsland == pollBestResult.islandName
+                    local samePosition = previousPosition
+                        and (pollBestResult.position - previousPosition).Magnitude <= 50
+
+                    if sameIsland and samePosition then
+                        stableReads += 1
+                    else
+                        stableReads = 1
+                    end
+
+                    previousIsland = pollBestResult.islandName
+                    previousPosition = pollBestResult.position
+
+                    if stableReads >= 2 then
+                        print(string.format(
+                            "[MBG Anomaly Tear] %s | posisi (%.2f, %.2f, %.2f) -> %s | jarak XZ %.2f | stabil %d kali",
+                            pollBestResult.source,
+                            pollBestResult.position.X, pollBestResult.position.Y, pollBestResult.position.Z,
+                            pollBestResult.islandName,
+                            math.sqrt(pollBestResult.distanceSquared),
+                            stableReads
+                        ))
+                        return pollBestResult.islandName
+                    end
+
+                    lastReason = "posisi sudah terbaca; menunggu konfirmasi pembacaan stabil"
+                else
+                    previousIsland = nil
+                    previousPosition = nil
+                    stableReads = 0
+                    lastReason = "posisi masih default atau belum cocok untuk dipetakan"
+                end
+            else
+                previousIsland = nil
+                previousPosition = nil
+                stableReads = 0
+                lastReason = "objek ditemukan, tetapi WorldPivot/PrimaryPart/Rift belum bisa dibaca"
+            end
+        elseif not okFind then
+            lastReason = "pencarian objek mengalami error: " .. tostring(tear)
+        end
+
+        if os.clock() < deadline then
+            task.wait(ANOMALY_LOCATION_POLL_INTERVAL)
+        end
+    until os.clock() >= deadline
+
+    warn(string.format(
+        "[MBG Anomaly Tear] Lokasi belum berhasil dipastikan setelah %.0f detik. Alasan: %s | objek: %s",
+        math.max(timeout, 1), lastReason, lastObjectName or "belum ditemukan"
     ))
-    return nearestName
+
+    -- Jangan menebak dari posisi avatar. Lebih aman memberi keterangan bahwa
+    -- objek Tear belum tersedia daripada mengirim nama pulau yang keliru.
+    return "Tear belum terdeteksi"
 end
 
 local function SendEventWebhook(eventData, rawText)
@@ -1783,7 +1964,7 @@ local function SendEventWebhook(eventData, rawText)
     }
 
     if eventData.isAnomalySpawn then
-        local islandName = GetAnomalyTearIsland(10)
+        local islandName = GetAnomalyTearIsland(ANOMALY_LOCATION_TIMEOUT)
         embedDescription = "Ada Anomaly Tear baru muncul di **" .. islandName .. "**, gas cari 🌀"
 
         -- Lokasi berasal dari pencocokan posisi Tear dengan LOCAL COORDINATE ISLAND.
@@ -3159,7 +3340,7 @@ local function CreateUI()
     topBarFix.BackgroundColor3 = Color3.fromRGB(30, 30, 30); topBarFix.BorderSizePixel = 0; topBarFix.Parent = topBar
 
     local title = Instance.new("TextLabel")
-    title.Text = "🎣 Main Bareng Gengz Monitor (30 Nov 26)"; title.Size = UDim2.new(1, -80, 1, 0); title.Position = UDim2.new(0, 10, 0, 0)
+    title.Text = "🎣 Main Bareng Gengz Monitor (1 Dec 26)"; title.Size = UDim2.new(1, -80, 1, 0); title.Position = UDim2.new(0, 10, 0, 0)
     title.BackgroundTransparency = 1; title.TextColor3 = Color3.fromRGB(255, 255, 255)
     title.Font = Enum.Font.GothamBold; title.TextSize = 13; title.TextXAlignment = Enum.TextXAlignment.Left; title.Parent = topBar
 
