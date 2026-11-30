@@ -1678,7 +1678,7 @@ local ANOMALY_ISLAND_COORDINATES = {
 
 -- Membaca koordinat Tear dari Workspace.AnomalyTears, lalu mencocokkannya
 -- dengan database koordinat pulau. Tidak menggunakan posisi avatar.
--- Pencarian dibuat tahan terhadap perubahan hierarki dan keterlambatan replikasi.
+-- Pencarian awal tahan terhadap perubahan hierarki; kemunculan berikutnya dipantau via event.
 
 local ANOMALY_LOCATION_TIMEOUT = 45       -- tunggu sampai 45 detik setelah teks spawn muncul
 local ANOMALY_LOCATION_POLL_INTERVAL = 0.40
@@ -1741,8 +1741,8 @@ local function FindTearObject()
         end
     end
 
-    -- Fallback terakhir: cari objek Tear langsung dari seluruh Workspace.
-    -- Ini juga menangani folder AnomalyTears yang terlambat direplikasi.
+    -- Satu pemindaian awal saja. Setelah ini, objek baru dipantau lewat
+    -- Workspace.DescendantAdded agar Workspace tidak discan berulang kali.
     for _, descendant in ipairs(Workspace:GetDescendants()) do
         local name = string.lower(tostring(descendant.Name or ""))
         if name == "tear" or name == "anomalytear" or name == "anomaly tear" then
@@ -1751,6 +1751,109 @@ local function FindTearObject()
     end
 
     return nil
+end
+
+-- Pemantau ringan siklus hidup Anomaly Tear.
+-- Jika Tear direplikasi/di-stream ke client setelah notifikasi muncul,
+-- DescendantAdded akan menangkapnya tanpa memindai seluruh Workspace terus-menerus.
+local AnomalyTearWatcher = {
+    tear = nil,
+    folder = nil,
+    started = false,
+}
+
+local function IsAnomalyFolderName(name)
+    name = string.lower(tostring(name or ""))
+    return name == "anomalytears" or name == "anomaly tears"
+end
+
+local function IsTearObjectName(name)
+    name = string.lower(tostring(name or ""))
+    return name == "tear" or name == "anomalytear" or name == "anomaly tear"
+end
+
+local function FindAncestorNamed(instance, predicate)
+    local current = instance
+    while current and current ~= Workspace do
+        local ok, matched = pcall(function()
+            return predicate(current.Name)
+        end)
+        if ok and matched then return current end
+        current = current.Parent
+    end
+    return nil
+end
+
+local function StartAnomalyTearWatcher()
+    if AnomalyTearWatcher.started then return end
+    AnomalyTearWatcher.started = true
+
+    -- Simpan folder yang sudah ada, jika tersedia.
+    local okFolder, folder = pcall(FindAnomalyTearsFolder)
+    if okFolder and folder then
+        AnomalyTearWatcher.folder = folder
+    end
+
+    Workspace.DescendantAdded:Connect(function(instance)
+        local name = string.lower(tostring(instance.Name or ""))
+
+        if IsAnomalyFolderName(name) then
+            AnomalyTearWatcher.folder = instance
+            local okFind, found = pcall(function()
+                return FindTearObject()
+            end)
+            if okFind and found then
+                AnomalyTearWatcher.tear = found
+            end
+            return
+        end
+
+        if IsTearObjectName(name) then
+            -- Utamakan Tear yang benar-benar berada di dalam folder AnomalyTears.
+            -- Jika folder belum terlihat di client, tetap izinkan fallback objek bernama Tear.
+            local folderAncestor = FindAncestorNamed(instance, IsAnomalyFolderName)
+            if folderAncestor or not AnomalyTearWatcher.folder then
+                if folderAncestor then
+                    AnomalyTearWatcher.folder = folderAncestor
+                end
+                AnomalyTearWatcher.tear = instance
+            end
+            return
+        end
+
+        if name == "rift" then
+            -- Jika Rift masuk belakangan, cari model Tear/folder induknya.
+            local tearAncestor = FindAncestorNamed(instance, IsTearObjectName)
+            local folderAncestor = FindAncestorNamed(instance, IsAnomalyFolderName)
+            if tearAncestor and folderAncestor then
+                AnomalyTearWatcher.folder = folderAncestor
+                AnomalyTearWatcher.tear = tearAncestor
+            end
+        end
+    end)
+
+    Workspace.DescendantRemoving:Connect(function(instance)
+        local watched = AnomalyTearWatcher.tear
+        if watched then
+            local okRemoved, isRemoved = pcall(function()
+                return watched == instance or watched:IsDescendantOf(instance)
+            end)
+            if okRemoved and isRemoved then
+                AnomalyTearWatcher.tear = nil
+            end
+        end
+
+        local watchedFolder = AnomalyTearWatcher.folder
+        if watchedFolder then
+            local okRemoved, isRemoved = pcall(function()
+                return watchedFolder == instance or watchedFolder:IsDescendantOf(instance)
+            end)
+            if okRemoved and isRemoved then
+                AnomalyTearWatcher.folder = nil
+                AnomalyTearWatcher.tear = nil
+            end
+        end
+    end)
 end
 
 local function GetTearPositionCandidates(tear)
@@ -1787,20 +1890,27 @@ local function GetTearPositionCandidates(tear)
         return candidates
     end
 
-    -- Jika Tear sendiri merupakan BasePart.
-    if tear:IsA("BasePart") then
-        TryRead("Tear.Position", function() return tear.Position end)
-        TryRead("Tear.CFrame", function() return tear.CFrame end)
+    -- PRIORITAS 1: Rift yang berada di dalam Tear (sesuai struktur Dex).
+    -- Jangan mendahulukan posisi pivot model karena pivot bisa berbeda dari Rift.
+    local rift = nil
+    local okRift, foundRift = pcall(function()
+        return tear:FindFirstChild("Rift", true)
+    end)
+    if okRift then rift = foundRift end
+
+    if rift and rift:IsA("BasePart") then
+        TryRead("Rift.Position", function() return rift.Position end)
+        TryRead("Rift.CFrame", function() return rift.CFrame end)
+    elseif rift and rift:IsA("Model") then
+        TryRead("Rift:GetPivot()", function() return rift:GetPivot() end)
+        local okPrimary, primary = pcall(function() return rift.PrimaryPart end)
+        if okPrimary and primary and primary:IsA("BasePart") then
+            TryRead("Rift.PrimaryPart.Position", function() return primary.Position end)
+        end
     end
 
-    -- Sumber posisi model. WorldPivot dan GetPivot dibaca terpisah.
+    -- PRIORITAS 2: PrimaryPart milik Tear (jika Rift tidak tersedia / gagal dibaca).
     if tear:IsA("Model") then
-        TryRead("Tear.WorldPivot", function() return tear.WorldPivot end)
-        TryRead("Tear:GetPivot()", function() return tear:GetPivot() end)
-        TryRead("Tear:GetBoundingBox()", function()
-            local boxCFrame = tear:GetBoundingBox()
-            return boxCFrame
-        end)
         TryRead("Tear.PrimaryPart.Position", function()
             local primary = tear.PrimaryPart
             return primary and primary.Position or nil
@@ -1808,6 +1918,19 @@ local function GetTearPositionCandidates(tear)
         TryRead("Tear.PrimaryPart.CFrame", function()
             local primary = tear.PrimaryPart
             return primary and primary.CFrame or nil
+        end)
+    elseif tear:IsA("BasePart") then
+        TryRead("Tear.Position", function() return tear.Position end)
+        TryRead("Tear.CFrame", function() return tear.CFrame end)
+    end
+
+    -- PRIORITAS 3: Pivot / bounding box Model Tear.
+    if tear:IsA("Model") then
+        TryRead("Tear:GetPivot()", function() return tear:GetPivot() end)
+        TryRead("Tear.WorldPivot", function() return tear.WorldPivot end)
+        TryRead("Tear:GetBoundingBox()", function()
+            local boxCFrame = tear:GetBoundingBox()
+            return boxCFrame
         end)
     end
 
@@ -1819,36 +1942,21 @@ local function GetTearPositionCandidates(tear)
         descendants = resultDesc
     end
 
-    -- Prioritas tertinggi: Rift, sesuai struktur yang terlihat pada Dex.
-    for _, descendant in ipairs(descendants) do
-        if descendant:IsA("BasePart")
-            and string.lower(descendant.Name) == "rift" then
-            TryRead("Rift.Position", function() return descendant.Position end)
-            TryRead("Rift.CFrame", function() return descendant.CFrame end)
-        end
-    end
-
-    -- Ambil koordinat Attachment juga. Attachment bukan BasePart,
-    -- sehingga tidak akan tertangkap oleh pemindaian BasePart biasa.
+    -- PRIORITAS 4: Attachment (misalnya di dalam Portal).
     for _, descendant in ipairs(descendants) do
         if descendant:IsA("Attachment") then
             TryRead("Attachment " .. descendant:GetFullName() .. ".WorldPosition", function()
                 return descendant.WorldPosition
             end)
-            TryRead("Attachment " .. descendant:GetFullName() .. ".WorldCFrame", function()
-                return descendant.WorldCFrame
-            end)
         end
     end
 
-    -- Semua BasePart di dalam Tear sebagai fallback.
+    -- PRIORITAS 5: BasePart lain (Ground, Center, Aura, Portal, dan efek lain).
+    -- Ini hanya fallback; tidak boleh mengalahkan Rift yang berhasil dibaca.
     for _, descendant in ipairs(descendants) do
-        if descendant:IsA("BasePart") then
+        if descendant:IsA("BasePart") and descendant ~= rift then
             TryRead(descendant:GetFullName() .. ".Position", function()
                 return descendant.Position
-            end)
-            TryRead(descendant:GetFullName() .. ".CFrame", function()
-                return descendant.CFrame
             end)
         end
     end
@@ -1884,7 +1992,18 @@ end
 local function GetAnomalyTearIsland(timeoutSeconds)
     local timeout = tonumber(timeoutSeconds) or ANOMALY_LOCATION_TIMEOUT
     local deadline = os.clock() + math.max(timeout, 1)
-    local lastReason = "objek Tear belum muncul di Workspace"
+    StartAnomalyTearWatcher()
+
+    -- Cari objek yang mungkin sudah ada sebelum listener dipasang.
+    -- Pemindaian penuh Workspace hanya dilakukan sekali per pemanggilan.
+    if not AnomalyTearWatcher.tear then
+        local okInitial, initialTear = pcall(FindTearObject)
+        if okInitial and initialTear then
+            AnomalyTearWatcher.tear = initialTear
+        end
+    end
+
+    local lastReason = "objek Tear belum terlihat/ter-replikasi di Workspace client"
     local lastObjectName = nil
     local lastCandidateSummary = "Belum ada kandidat koordinat"
     local previousIsland = nil
@@ -1892,7 +2011,19 @@ local function GetAnomalyTearIsland(timeoutSeconds)
     local stableReads = 0
 
     repeat
-        local okFind, tear = pcall(FindTearObject)
+        local tear = AnomalyTearWatcher.tear
+        local okFind = true
+
+        -- Buang referensi lama jika objek sudah dikeluarkan dari Workspace.
+        if tear then
+            local okParent, stillInWorkspace = pcall(function()
+                return tear:IsDescendantOf(Workspace)
+            end)
+            if not okParent or not stillInWorkspace then
+                AnomalyTearWatcher.tear = nil
+                tear = nil
+            end
+        end
 
         if okFind and tear then
             local okName, fullName = pcall(function() return tear:GetFullName() end)
@@ -1903,6 +2034,10 @@ local function GetAnomalyTearIsland(timeoutSeconds)
                 local pollBestResult = nil
                 local summary = {}
 
+                -- Kandidat sudah disusun berdasarkan prioritas sumber:
+                -- Rift > Tear.PrimaryPart > Tear pivot > Attachment > BasePart lain.
+                -- Pilih kandidat VALID PERTAMA, bukan kandidat yang kebetulan paling dekat
+                -- dengan database pulau. Dengan demikian efek visual tidak mengalahkan Rift.
                 for _, candidate in ipairs(candidates) do
                     if IsPlausibleTearPosition(candidate.position) then
                         local islandName, distanceSquared = GetNearestIslandForPosition(candidate.position)
@@ -1916,7 +2051,7 @@ local function GetAnomalyTearIsland(timeoutSeconds)
                                 ))
                             end
 
-                            if not pollBestResult or distanceSquared < pollBestResult.distanceSquared then
+                            if not pollBestResult then
                                 pollBestResult = {
                                     islandName = islandName,
                                     distanceSquared = distanceSquared,
@@ -1984,7 +2119,11 @@ local function GetAnomalyTearIsland(timeoutSeconds)
         elseif not okFind then
             lastReason = "pencarian objek mengalami error: " .. tostring(tear)
         else
-            lastReason = "folder/objek Tear belum ditemukan di Workspace"
+            if AnomalyTearWatcher.folder then
+                lastReason = "folder AnomalyTears terlihat, tetapi objek Tear belum masuk/ter-replikasi ke client"
+            else
+                lastReason = "folder/objek Tear tidak terlihat di Workspace client; mungkin belum ter-replikasi atau berada di luar area streaming"
+            end
         end
 
         if os.clock() < deadline then
@@ -1992,9 +2131,11 @@ local function GetAnomalyTearIsland(timeoutSeconds)
         end
     until os.clock() >= deadline
 
+    local folderStatus = AnomalyTearWatcher.folder and "terlihat" or "tidak terlihat"
     local diagnostic = string.format(
-        "Alasan: %s\nObjek: %s\nKandidat: %s",
+        "Alasan: %s\nFolder AnomalyTears: %s\nObjek: %s\nKandidat: %s",
         lastReason,
+        folderStatus,
         lastObjectName or "belum ditemukan",
         lastCandidateSummary
     )
@@ -3433,7 +3574,7 @@ local function CreateUI()
     topBarFix.BackgroundColor3 = Color3.fromRGB(30, 30, 30); topBarFix.BorderSizePixel = 0; topBarFix.Parent = topBar
 
     local title = Instance.new("TextLabel")
-    title.Text = "🎣 Main Bareng Gengz Monitor (30 Nov 26)"; title.Size = UDim2.new(1, -80, 1, 0); title.Position = UDim2.new(0, 10, 0, 0)
+    title.Text = "🎣 Main Bareng Gengz Monitor (1 Dec 26)"; title.Size = UDim2.new(1, -80, 1, 0); title.Position = UDim2.new(0, 10, 0, 0)
     title.BackgroundTransparency = 1; title.TextColor3 = Color3.fromRGB(255, 255, 255)
     title.Font = Enum.Font.GothamBold; title.TextSize = 13; title.TextXAlignment = Enum.TextXAlignment.Left; title.Parent = topBar
 
