@@ -1760,7 +1760,87 @@ local AnomalyTearWatcher = {
     tear = nil,
     folder = nil,
     started = false,
+    folderConnection = nil,
 }
+
+-- Periksa isi folder yang sudah direplikasi. Ini sengaja hanya memeriksa
+-- AnomalyTears, bukan melakukan GetDescendants() ke seluruh Workspace.
+local function RefreshAnomalyTearReference()
+    local folder = AnomalyTearWatcher.folder
+
+    if not folder or not folder:IsDescendantOf(Workspace) then
+        local okFolder, foundFolder = pcall(FindAnomalyTearsFolder)
+        if okFolder and foundFolder then
+            folder = foundFolder
+            AnomalyTearWatcher.folder = foundFolder
+        else
+            return nil
+        end
+    end
+
+    local ok, found = pcall(function()
+        local direct = folder:FindFirstChild("Tear")
+        if direct then return direct end
+
+        for _, child in ipairs(folder:GetChildren()) do
+            local childName = string.lower(tostring(child.Name or ""))
+            if childName == "tear" or childName == "anomalytear"
+                or childName == "anomaly tear" then
+                return child
+            end
+        end
+
+        for _, descendant in ipairs(folder:GetDescendants()) do
+            local descendantName = string.lower(tostring(descendant.Name or ""))
+            if descendantName == "tear" or descendantName == "anomalytear"
+                or descendantName == "anomaly tear" then
+                return descendant
+            end
+        end
+
+        -- Fallback: jika nama model berubah, ambil model terdekat yang
+        -- menaungi BasePart bernama Rift.
+        for _, descendant in ipairs(folder:GetDescendants()) do
+            if descendant:IsA("BasePart")
+                and string.lower(tostring(descendant.Name)) == "rift" then
+                local ancestor = descendant.Parent
+                while ancestor and ancestor ~= folder do
+                    if ancestor:IsA("Model") then
+                        return ancestor
+                    end
+                    ancestor = ancestor.Parent
+                end
+                return descendant
+            end
+        end
+
+        return nil
+    end)
+
+    if ok and found then
+        AnomalyTearWatcher.tear = found
+        return found
+    end
+
+    return nil
+end
+
+local function BindAnomalyTearFolder(folder)
+    if not folder then return end
+    AnomalyTearWatcher.folder = folder
+
+    if AnomalyTearWatcher.folderConnection then
+        pcall(function() AnomalyTearWatcher.folderConnection:Disconnect() end)
+        AnomalyTearWatcher.folderConnection = nil
+    end
+
+    -- Tangkap anak yang direplikasi setelah folder lebih dulu terlihat.
+    AnomalyTearWatcher.folderConnection = folder.ChildAdded:Connect(function()
+        RefreshAnomalyTearReference()
+    end)
+
+    RefreshAnomalyTearReference()
+end
 
 local function IsAnomalyFolderName(name)
     name = string.lower(tostring(name or ""))
@@ -1791,20 +1871,14 @@ local function StartAnomalyTearWatcher()
     -- Simpan folder yang sudah ada, jika tersedia.
     local okFolder, folder = pcall(FindAnomalyTearsFolder)
     if okFolder and folder then
-        AnomalyTearWatcher.folder = folder
+        BindAnomalyTearFolder(folder)
     end
 
     Workspace.DescendantAdded:Connect(function(instance)
         local name = string.lower(tostring(instance.Name or ""))
 
         if IsAnomalyFolderName(name) then
-            AnomalyTearWatcher.folder = instance
-            local okFind, found = pcall(function()
-                return FindTearObject()
-            end)
-            if okFind and found then
-                AnomalyTearWatcher.tear = found
-            end
+            BindAnomalyTearFolder(instance)
             return
         end
 
@@ -1851,6 +1925,10 @@ local function StartAnomalyTearWatcher()
             if okRemoved and isRemoved then
                 AnomalyTearWatcher.folder = nil
                 AnomalyTearWatcher.tear = nil
+                if AnomalyTearWatcher.folderConnection then
+                    pcall(function() AnomalyTearWatcher.folderConnection:Disconnect() end)
+                    AnomalyTearWatcher.folderConnection = nil
+                end
             end
         end
     end)
@@ -2011,6 +2089,12 @@ local function GetAnomalyTearIsland(timeoutSeconds)
     local stableReads = 0
 
     repeat
+        -- Folder bisa sudah ada sebelum listener aktif, sementara anak Tear
+        -- baru direplikasi belakangan. Refresh hanya subtree AnomalyTears.
+        if not AnomalyTearWatcher.tear then
+            pcall(RefreshAnomalyTearReference)
+        end
+
         local tear = AnomalyTearWatcher.tear
         local okFind = true
 
@@ -3574,7 +3658,7 @@ local function CreateUI()
     topBarFix.BackgroundColor3 = Color3.fromRGB(30, 30, 30); topBarFix.BorderSizePixel = 0; topBarFix.Parent = topBar
 
     local title = Instance.new("TextLabel")
-    title.Text = "🎣 Main Bareng Gengz Monitor (1 Dec 26)"; title.Size = UDim2.new(1, -80, 1, 0); title.Position = UDim2.new(0, 10, 0, 0)
+    title.Text = "🎣 Main Bareng Gengz Monitor (30 Nov 26)"; title.Size = UDim2.new(1, -80, 1, 0); title.Position = UDim2.new(0, 10, 0, 0)
     title.BackgroundTransparency = 1; title.TextColor3 = Color3.fromRGB(255, 255, 255)
     title.Font = Enum.Font.GothamBold; title.TextSize = 13; title.TextXAlignment = Enum.TextXAlignment.Left; title.Parent = topBar
 
