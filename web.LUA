@@ -1778,43 +1778,77 @@ local function GetTearPositionCandidates(tear)
 
     local function TryRead(source, callback)
         local ok, value = pcall(callback)
-        if ok then AddCandidate(value, source) end
-    end
-
-    -- Tear bisa berupa BasePart, Model, atau container dengan BasePart di dalamnya.
-    if tear:IsA("BasePart") then
-        TryRead("BasePart.Position", function() return tear.Position end)
-    end
-
-    if tear:IsA("Model") then
-        -- WorldPivot dibaca eksplisit karena ini adalah koordinat yang terlihat di Dex.
-        TryRead("Model.WorldPivot", function() return tear.WorldPivot end)
-        TryRead("Model:GetPivot()", function() return tear:GetPivot() end)
-        TryRead("Model.PrimaryPart", function()
-            local primary = tear.PrimaryPart
-            return primary and primary.Position or nil
-        end)
-    end
-
-    -- Prioritaskan part Rift (PrimaryPart pada tampilan Dex yang dikirim sebelumnya).
-    -- Setelah itu gunakan semua BasePart di dalam objek sebagai fallback.
-    local descendants = {}
-    local okDesc, resultDesc = pcall(function() return tear:GetDescendants() end)
-    if okDesc and type(resultDesc) == "table" then
-        descendants = resultDesc
-    end
-
-    for _, descendant in ipairs(descendants) do
-        if descendant:IsA("BasePart")
-            and string.lower(descendant.Name) == "rift" then
-            TryRead("Descendant Rift.Position", function() return descendant.Position end)
+        if ok then
+            AddCandidate(value, source)
         end
     end
 
+    if typeof(tear) ~= "Instance" then
+        return candidates
+    end
+
+    -- Jika Tear sendiri merupakan BasePart.
+    if tear:IsA("BasePart") then
+        TryRead("Tear.Position", function() return tear.Position end)
+        TryRead("Tear.CFrame", function() return tear.CFrame end)
+    end
+
+    -- Sumber posisi model. WorldPivot dan GetPivot dibaca terpisah.
+    if tear:IsA("Model") then
+        TryRead("Tear.WorldPivot", function() return tear.WorldPivot end)
+        TryRead("Tear:GetPivot()", function() return tear:GetPivot() end)
+        TryRead("Tear:GetBoundingBox()", function()
+            local boxCFrame = tear:GetBoundingBox()
+            return boxCFrame
+        end)
+        TryRead("Tear.PrimaryPart.Position", function()
+            local primary = tear.PrimaryPart
+            return primary and primary.Position or nil
+        end)
+        TryRead("Tear.PrimaryPart.CFrame", function()
+            local primary = tear.PrimaryPart
+            return primary and primary.CFrame or nil
+        end)
+    end
+
+    local descendants = {}
+    local okDesc, resultDesc = pcall(function()
+        return tear:GetDescendants()
+    end)
+    if okDesc and resultDesc then
+        descendants = resultDesc
+    end
+
+    -- Prioritas tertinggi: Rift, sesuai struktur yang terlihat pada Dex.
+    for _, descendant in ipairs(descendants) do
+        if descendant:IsA("BasePart")
+            and string.lower(descendant.Name) == "rift" then
+            TryRead("Rift.Position", function() return descendant.Position end)
+            TryRead("Rift.CFrame", function() return descendant.CFrame end)
+        end
+    end
+
+    -- Ambil koordinat Attachment juga. Attachment bukan BasePart,
+    -- sehingga tidak akan tertangkap oleh pemindaian BasePart biasa.
+    for _, descendant in ipairs(descendants) do
+        if descendant:IsA("Attachment") then
+            TryRead("Attachment " .. descendant:GetFullName() .. ".WorldPosition", function()
+                return descendant.WorldPosition
+            end)
+            TryRead("Attachment " .. descendant:GetFullName() .. ".WorldCFrame", function()
+                return descendant.WorldCFrame
+            end)
+        end
+    end
+
+    -- Semua BasePart di dalam Tear sebagai fallback.
     for _, descendant in ipairs(descendants) do
         if descendant:IsA("BasePart") then
-            TryRead("Descendant " .. descendant.Name .. ".Position", function()
+            TryRead(descendant:GetFullName() .. ".Position", function()
                 return descendant.Position
+            end)
+            TryRead(descendant:GetFullName() .. ".CFrame", function()
+                return descendant.CFrame
             end)
         end
     end
@@ -1852,6 +1886,7 @@ local function GetAnomalyTearIsland(timeoutSeconds)
     local deadline = os.clock() + math.max(timeout, 1)
     local lastReason = "objek Tear belum muncul di Workspace"
     local lastObjectName = nil
+    local lastCandidateSummary = "Belum ada kandidat koordinat"
     local previousIsland = nil
     local previousPosition = nil
     local stableReads = 0
@@ -1866,26 +1901,40 @@ local function GetAnomalyTearIsland(timeoutSeconds)
             local okRead, candidates = pcall(GetTearPositionCandidates, tear)
             if okRead and type(candidates) == "table" and #candidates > 0 then
                 local pollBestResult = nil
+                local summary = {}
 
-                -- Bandingkan semua sumber posisi yang berhasil dibaca. Pilih yang
-                -- paling dekat dengan salah satu titik pulau pada database manual.
                 for _, candidate in ipairs(candidates) do
                     if IsPlausibleTearPosition(candidate.position) then
                         local islandName, distanceSquared = GetNearestIslandForPosition(candidate.position)
-                        if islandName and (not pollBestResult or distanceSquared < pollBestResult.distanceSquared) then
-                            pollBestResult = {
-                                islandName = islandName,
-                                distanceSquared = distanceSquared,
-                                position = candidate.position,
-                                source = candidate.source,
-                            }
+                        if islandName then
+                            if #summary < 5 then
+                                table.insert(summary, string.format(
+                                    "%s: %s (%.0f studs)",
+                                    tostring(candidate.source),
+                                    tostring(islandName),
+                                    math.sqrt(distanceSquared)
+                                ))
+                            end
+
+                            if not pollBestResult or distanceSquared < pollBestResult.distanceSquared then
+                                pollBestResult = {
+                                    islandName = islandName,
+                                    distanceSquared = distanceSquared,
+                                    position = candidate.position,
+                                    source = candidate.source,
+                                }
+                            end
                         end
                     end
                 end
 
+                if #summary > 0 then
+                    lastCandidateSummary = table.concat(summary, " | ")
+                else
+                    lastCandidateSummary = "Koordinat ditemukan, tetapi nilainya tidak lolos pemeriksaan"
+                end
+
                 if pollBestResult then
-                    -- Minta dua pembacaan berurutan yang konsisten agar posisi default
-                    -- sesaat ketika model baru direplikasi tidak langsung dianggap lokasi.
                     local sameIsland = previousIsland == pollBestResult.islandName
                     local samePosition = previousPosition
                         and (pollBestResult.position - previousPosition).Magnitude <= 50
@@ -1908,24 +1957,34 @@ local function GetAnomalyTearIsland(timeoutSeconds)
                             math.sqrt(pollBestResult.distanceSquared),
                             stableReads
                         ))
-                        return pollBestResult.islandName
+                        -- Kembalikan koordinat XYZ dan sumber yang benar-benar dipilih
+                        -- agar dapat ditampilkan pada webhook Discord.
+                        return pollBestResult.islandName, nil, pollBestResult.position, pollBestResult.source
                     end
 
-                    lastReason = "posisi sudah terbaca; menunggu konfirmasi pembacaan stabil"
+                    lastReason = "koordinat terbaca; menunggu konfirmasi kestabilan"
                 else
                     previousIsland = nil
                     previousPosition = nil
                     stableReads = 0
-                    lastReason = "posisi masih default atau belum cocok untuk dipetakan"
+                    lastReason = "koordinat terbaca tetapi tidak lolos pemeriksaan posisi"
                 end
+            elseif okRead then
+                previousIsland = nil
+                previousPosition = nil
+                stableReads = 0
+                lastReason = "objek ditemukan tetapi tidak ada sumber koordinat yang berhasil dibaca"
+                lastCandidateSummary = "Tidak ada kandidat posisi dari Model, Rift, Attachment, atau BasePart"
             else
                 previousIsland = nil
                 previousPosition = nil
                 stableReads = 0
-                lastReason = "objek ditemukan, tetapi WorldPivot/PrimaryPart/Rift belum bisa dibaca"
+                lastReason = "gagal membaca struktur objek: " .. tostring(candidates)
             end
         elseif not okFind then
             lastReason = "pencarian objek mengalami error: " .. tostring(tear)
+        else
+            lastReason = "folder/objek Tear belum ditemukan di Workspace"
         end
 
         if os.clock() < deadline then
@@ -1933,14 +1992,19 @@ local function GetAnomalyTearIsland(timeoutSeconds)
         end
     until os.clock() >= deadline
 
+    local diagnostic = string.format(
+        "Alasan: %s\nObjek: %s\nKandidat: %s",
+        lastReason,
+        lastObjectName or "belum ditemukan",
+        lastCandidateSummary
+    )
+
     warn(string.format(
-        "[MBG Anomaly Tear] Lokasi belum berhasil dipastikan setelah %.0f detik. Alasan: %s | objek: %s",
-        math.max(timeout, 1), lastReason, lastObjectName or "belum ditemukan"
+        "[MBG Anomaly Tear] Lokasi belum berhasil dipastikan setelah %.0f detik. %s",
+        math.max(timeout, 1), diagnostic:gsub("\n", " | ")
     ))
 
-    -- Jangan menebak dari posisi avatar. Lebih aman memberi keterangan bahwa
-    -- objek Tear belum tersedia daripada mengirim nama pulau yang keliru.
-    return "Tear belum terdeteksi"
+    return "Tear belum terdeteksi", diagnostic
 end
 
 local function SendEventWebhook(eventData, rawText)
@@ -1964,14 +2028,43 @@ local function SendEventWebhook(eventData, rawText)
     }
 
     if eventData.isAnomalySpawn then
-        local islandName = GetAnomalyTearIsland(ANOMALY_LOCATION_TIMEOUT)
+        local islandName, locationDiagnostic, tearPosition, positionSource =
+            GetAnomalyTearIsland(ANOMALY_LOCATION_TIMEOUT)
         embedDescription = "Ada Anomaly Tear baru muncul di **" .. islandName .. "**, gas cari 🌀"
 
-        -- Lokasi berasal dari pencocokan posisi Tear dengan LOCAL COORDINATE ISLAND.
+        -- Lokasi dan koordinat berasal dari kandidat posisi Tear yang dipilih.
         eventFields = {
             { name = "📍 LOKASI", value = "**" .. islandName .. "**", inline = false },
+            {
+                name = "🧭 KOORDINAT XYZ",
+                value = tearPosition
+                    and string.format(
+                        "```X: %.2f\nY: %.2f\nZ: %.2f```",
+                        tearPosition.X, tearPosition.Y, tearPosition.Z
+                    )
+                    or "**Koordinat belum berhasil dibaca**",
+                inline = false,
+            },
+            {
+                name = "🔧 SUMBER KOORDINAT",
+                value = positionSource and ("`" .. tostring(positionSource) .. "`") or "`Belum tersedia`",
+                inline = false,
+            },
             { name = "🌐 SERVER", value = "**" .. SERVER_NAME .. "**", inline = false },
         }
+
+        -- Kirim diagnosis ke Discord agar pengguna tidak perlu membuka Developer Console.
+        if locationDiagnostic and locationDiagnostic ~= "" then
+            local safeDiagnostic = tostring(locationDiagnostic)
+            if #safeDiagnostic > 950 then
+                safeDiagnostic = string.sub(safeDiagnostic, 1, 950) .. "..."
+            end
+            table.insert(eventFields, {
+                name = "🔎 DIAGNOSTIK LOKASI",
+                value = "```" .. safeDiagnostic .. "```",
+                inline = false,
+            })
+        end
     elseif eventData.isAnomalyFound then
         -- Notifikasi claim memakai teks asli agar username penemu tetap terlihat.
         eventFields = {}
@@ -3340,7 +3433,7 @@ local function CreateUI()
     topBarFix.BackgroundColor3 = Color3.fromRGB(30, 30, 30); topBarFix.BorderSizePixel = 0; topBarFix.Parent = topBar
 
     local title = Instance.new("TextLabel")
-    title.Text = "🎣 Main Bareng Gengz Monitor (1 Dec 26)"; title.Size = UDim2.new(1, -80, 1, 0); title.Position = UDim2.new(0, 10, 0, 0)
+    title.Text = "🎣 Main Bareng Gengz Monitor (30 Nov 26)"; title.Size = UDim2.new(1, -80, 1, 0); title.Position = UDim2.new(0, 10, 0, 0)
     title.BackgroundTransparency = 1; title.TextColor3 = Color3.fromRGB(255, 255, 255)
     title.Font = Enum.Font.GothamBold; title.TextSize = 13; title.TextXAlignment = Enum.TextXAlignment.Left; title.Parent = topBar
 
