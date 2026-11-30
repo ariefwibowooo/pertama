@@ -9,6 +9,7 @@ local ReplicatedStorage          = game:GetService("ReplicatedStorage")
 local CoreGui                    = game:GetService("CoreGui")
 local TweenService               = game:GetService("TweenService")
 local Workspace                  = game:GetService("Workspace")
+local CollectionService          = game:GetService("CollectionService")
 
 local WEBHOOK_URL                = ""
 local SERVER_NAME                = "BANG DULLL" -- Nama server cukup diubah dari sini
@@ -1710,7 +1711,39 @@ local function FindAnomalyTearsFolder()
     return nil
 end
 
+local function FindAnomalyTearOpeningsFolder()
+    local folder = Workspace:FindFirstChild("AnomalyTearOpenings")
+    if folder then return folder end
+
+    folder = Workspace:FindFirstChild("AnomalyTearOpenings", true)
+    if folder then return folder end
+
+    for _, descendant in ipairs(Workspace:GetDescendants()) do
+        local name = string.lower(tostring(descendant.Name or ""))
+        if name == "anomalytearopenings" or name == "anomaly tear openings" then
+            return descendant
+        end
+    end
+
+    return nil
+end
+
 local function FindTearObject()
+    -- The game's own controller observes active models with this CollectionService tag.
+    local okTagged, taggedInstances = pcall(function()
+        return CollectionService:GetTagged("AnomalyTear")
+    end)
+    if okTagged and type(taggedInstances) == "table" then
+        for _, tagged in ipairs(taggedInstances) do
+            local okInWorkspace, inWorkspace = pcall(function()
+                return tagged:IsA("Model") and tagged:IsDescendantOf(Workspace)
+            end)
+            if okInWorkspace and inWorkspace then
+                return tagged
+            end
+        end
+    end
+
     local tearsFolder = FindAnomalyTearsFolder()
 
     if tearsFolder then
@@ -1759,8 +1792,27 @@ end
 local AnomalyTearWatcher = {
     tear = nil,
     folder = nil,
+    openingFolder = nil,
     started = false,
     folderConnection = nil,
+    openingFolderConnection = nil,
+
+    -- Snapshot posisi disimpan walaupun Instance kemudian dihapus dari Workspace.
+    tearPosition = nil,
+    tearPositionAt = nil,
+    tearPositionSource = nil,
+    openingPosition = nil,
+    openingPositionAt = nil,
+    openingPositionSource = nil,
+
+    -- Snapshot dari tag resmi yang dipakai controller game.
+    taggedTearPosition = nil,
+    taggedTearPositionAt = nil,
+    taggedTearPositionSource = nil,
+    taggedTearModel = nil,
+    taggedConnections = {},
+    tagAddedConnection = nil,
+    tagRemovedConnection = nil,
 }
 
 -- Periksa isi folder yang sudah direplikasi. Ini sengaja hanya memeriksa
@@ -1864,14 +1916,210 @@ local function FindAncestorNamed(instance, predicate)
     return nil
 end
 
+local function IsAnomalyOpeningFolderName(name)
+    name = string.lower(tostring(name or ""))
+    return name == "anomalytearopenings" or name == "anomaly tear openings"
+end
+
+local function CacheAnomalyRift(instance)
+    if not instance or not instance:IsA("BasePart") then return end
+    if string.lower(tostring(instance.Name or "")) ~= "rift" then return end
+
+    local okPosition, position = pcall(function()
+        return instance.Position
+    end)
+    if not okPosition or typeof(position) ~= "Vector3" then return end
+    if not IsFiniteCoordinate(position.X)
+        or not IsFiniteCoordinate(position.Y)
+        or not IsFiniteCoordinate(position.Z) then
+        return
+    end
+
+    local openingAncestor = FindAncestorNamed(instance, IsAnomalyOpeningFolderName)
+    if openingAncestor then
+        AnomalyTearWatcher.openingPosition = position
+        AnomalyTearWatcher.openingPositionAt = os.clock()
+        AnomalyTearWatcher.openingPositionSource = "AnomalyTearOpenings.Rift.Position"
+        return
+    end
+
+    local tearAncestor = FindAncestorNamed(instance, IsTearObjectName)
+    local tearsFolderAncestor = FindAncestorNamed(instance, IsAnomalyFolderName)
+    if tearAncestor and tearsFolderAncestor then
+        AnomalyTearWatcher.tearPosition = position
+        AnomalyTearWatcher.tearPositionAt = os.clock()
+        AnomalyTearWatcher.tearPositionSource = "AnomalyTears.Tear.Rift.Position"
+    end
+end
+
+local function BindAnomalyTearOpeningsFolder(folder)
+    if not folder then return end
+    AnomalyTearWatcher.openingFolder = folder
+
+    if AnomalyTearWatcher.openingFolderConnection then
+        pcall(function() AnomalyTearWatcher.openingFolderConnection:Disconnect() end)
+        AnomalyTearWatcher.openingFolderConnection = nil
+    end
+
+    -- Opening dapat berisi Part Rift langsung; tangkap juga jika Rift baru masuk belakangan.
+    AnomalyTearWatcher.openingFolderConnection = folder.DescendantAdded:Connect(function(instance)
+        CacheAnomalyRift(instance)
+    end)
+
+    -- Snapshot isi yang sudah ada saat folder pertama kali terdeteksi.
+    local ok, descendants = pcall(function() return folder:GetDescendants() end)
+    if ok and descendants then
+        for _, descendant in ipairs(descendants) do
+            CacheAnomalyRift(descendant)
+        end
+    end
+end
+
+local function CaptureTaggedAnomalyTear(model)
+    if not model or not model:IsA("Model") then return nil end
+
+    local okHasTag, hasTag = pcall(function()
+        return CollectionService:HasTag(model, "AnomalyTear")
+    end)
+    if not okHasTag or not hasTag then return nil end
+
+    local part = nil
+    local okPart, result = pcall(function()
+        local primary = model.PrimaryPart
+        if primary and primary:IsA("BasePart") then
+            return primary
+        end
+
+        local rift = model:FindFirstChild("Rift", true)
+        if rift and rift:IsA("BasePart") then
+            return rift
+        end
+
+        return nil
+    end)
+    if okPart then part = result end
+    if not part then return nil end
+
+    local okPosition, position = pcall(function()
+        return part.Position
+    end)
+    if not okPosition or typeof(position) ~= "Vector3" then return nil end
+    if not IsFiniteCoordinate(position.X)
+        or not IsFiniteCoordinate(position.Y)
+        or not IsFiniteCoordinate(position.Z) then
+        return nil
+    end
+
+    AnomalyTearWatcher.taggedTearModel = model
+    AnomalyTearWatcher.tear = model
+    AnomalyTearWatcher.taggedTearPosition = position
+    AnomalyTearWatcher.taggedTearPositionAt = os.clock()
+    AnomalyTearWatcher.taggedTearPositionSource =
+        "CollectionService tag AnomalyTear > PrimaryPart.Position"
+
+    return position
+end
+
+local function DisconnectTaggedTearConnections(model)
+    local connections = AnomalyTearWatcher.taggedConnections[model]
+    if connections then
+        for _, connection in ipairs(connections) do
+            pcall(function() connection:Disconnect() end)
+        end
+        AnomalyTearWatcher.taggedConnections[model] = nil
+    end
+end
+
+local function WatchTaggedAnomalyTear(model)
+    if not model or not model:IsA("Model") then return end
+
+    DisconnectTaggedTearConnections(model)
+
+    local connections = {}
+    AnomalyTearWatcher.taggedConnections[model] = connections
+
+    -- Capture immediately, then react to late PrimaryPart/descendant replication.
+    CaptureTaggedAnomalyTear(model)
+
+    local okDesc, descConnection = pcall(function()
+        return model.DescendantAdded:Connect(function()
+            CaptureTaggedAnomalyTear(model)
+        end)
+    end)
+    if okDesc and descConnection then
+        table.insert(connections, descConnection)
+    end
+
+    local okPrimary, primaryConnection = pcall(function()
+        return model:GetPropertyChangedSignal("PrimaryPart"):Connect(function()
+            CaptureTaggedAnomalyTear(model)
+        end)
+    end)
+    if okPrimary and primaryConnection then
+        table.insert(connections, primaryConnection)
+    end
+end
+
+local function StartTaggedAnomalyTearMonitoring()
+    if AnomalyTearWatcher.tagAddedConnection then return end
+
+    local okAdded, addedSignal = pcall(function()
+        return CollectionService:GetInstanceAddedSignal("AnomalyTear")
+    end)
+    if okAdded and addedSignal then
+        AnomalyTearWatcher.tagAddedConnection = addedSignal:Connect(WatchTaggedAnomalyTear)
+    end
+
+    local okRemoved, removedSignal = pcall(function()
+        return CollectionService:GetInstanceRemovedSignal("AnomalyTear")
+    end)
+    if okRemoved and removedSignal then
+        AnomalyTearWatcher.tagRemovedConnection = removedSignal:Connect(function(model)
+            DisconnectTaggedTearConnections(model)
+
+            -- Keep the last position in cache even after the model/tag disappears.
+            if AnomalyTearWatcher.tear == model then
+                AnomalyTearWatcher.tear = nil
+            end
+            if AnomalyTearWatcher.taggedTearModel == model then
+                AnomalyTearWatcher.taggedTearModel = nil
+            end
+        end)
+    end
+
+    -- Include tagged models that were already replicated before this script started.
+    local okExisting, existing = pcall(function()
+        return CollectionService:GetTagged("AnomalyTear")
+    end)
+    if okExisting and type(existing) == "table" then
+        for _, model in ipairs(existing) do
+            WatchTaggedAnomalyTear(model)
+        end
+    end
+end
+
 local function StartAnomalyTearWatcher()
     if AnomalyTearWatcher.started then return end
     AnomalyTearWatcher.started = true
+
+    -- Match the same tag used by ReplicatedStorage.Controllers.AnomalyTearController.
+    StartTaggedAnomalyTearMonitoring()
 
     -- Simpan folder yang sudah ada, jika tersedia.
     local okFolder, folder = pcall(FindAnomalyTearsFolder)
     if okFolder and folder then
         BindAnomalyTearFolder(folder)
+        local okDesc, descendants = pcall(function() return folder:GetDescendants() end)
+        if okDesc and descendants then
+            for _, descendant in ipairs(descendants) do
+                CacheAnomalyRift(descendant)
+            end
+        end
+    end
+
+    local okOpening, openingFolder = pcall(FindAnomalyTearOpeningsFolder)
+    if okOpening and openingFolder then
+        BindAnomalyTearOpeningsFolder(openingFolder)
     end
 
     Workspace.DescendantAdded:Connect(function(instance)
@@ -1880,6 +2128,15 @@ local function StartAnomalyTearWatcher()
         if IsAnomalyFolderName(name) then
             BindAnomalyTearFolder(instance)
             return
+        end
+
+        if IsAnomalyOpeningFolderName(name) then
+            BindAnomalyTearOpeningsFolder(instance)
+            return
+        end
+
+        if name == "rift" then
+            CacheAnomalyRift(instance)
         end
 
         if IsTearObjectName(name) then
@@ -1931,8 +2188,28 @@ local function StartAnomalyTearWatcher()
                 end
             end
         end
+
+        local watchedOpeningFolder = AnomalyTearWatcher.openingFolder
+        if watchedOpeningFolder then
+            local okRemoved, isRemoved = pcall(function()
+                return watchedOpeningFolder == instance or watchedOpeningFolder:IsDescendantOf(instance)
+            end)
+            if okRemoved and isRemoved then
+                AnomalyTearWatcher.openingFolder = nil
+                if AnomalyTearWatcher.openingFolderConnection then
+                    pcall(function() AnomalyTearWatcher.openingFolderConnection:Disconnect() end)
+                    AnomalyTearWatcher.openingFolderConnection = nil
+                end
+                -- Jangan hapus openingPosition di sini: Instance bisa hilang
+                -- setelah koordinatnya berhasil ditangkap.
+            end
+        end
     end)
 end
+
+-- Pasang listener sejak script diinisialisasi agar opening singkat tidak terlewat
+-- sebelum notifikasi spawn diproses. StartAnomalyTearWatcher tetap idempotent.
+pcall(StartAnomalyTearWatcher)
 
 local function GetTearPositionCandidates(tear)
     local candidates = {}
@@ -2088,6 +2365,98 @@ local function GetAnomalyTearIsland(timeoutSeconds)
     local previousPosition = nil
     local stableReads = 0
 
+    local function ClearAnomalyPositionCache()
+        AnomalyTearWatcher.tearPosition = nil
+        AnomalyTearWatcher.tearPositionAt = nil
+        AnomalyTearWatcher.tearPositionSource = nil
+        AnomalyTearWatcher.openingPosition = nil
+        AnomalyTearWatcher.openingPositionAt = nil
+        AnomalyTearWatcher.openingPositionSource = nil
+        AnomalyTearWatcher.taggedTearPosition = nil
+        AnomalyTearWatcher.taggedTearPositionAt = nil
+        AnomalyTearWatcher.taggedTearPositionSource = nil
+    end
+
+    local function TryCachedAnomalyPosition()
+        local now = os.clock()
+        local maxAge = math.max(ANOMALY_LOCATION_TIMEOUT, 1)
+        local cachedPosition, cachedAt, cachedSource = nil, nil, nil
+
+        -- Untuk notifikasi SPAWN, hanya gunakan snapshot model Tear aktif/tag.
+        -- AnomalyTearOpenings adalah clone VFX setelah AnomalyTearOpened (proses buka/claim),
+        -- jadi tidak dipakai sebagai fallback spawn agar tidak salah mengambil event lama.
+        local candidates = {
+            {
+                position = AnomalyTearWatcher.taggedTearPosition,
+                at = AnomalyTearWatcher.taggedTearPositionAt,
+                source = AnomalyTearWatcher.taggedTearPositionSource,
+                priority = 1,
+            },
+            {
+                position = AnomalyTearWatcher.tearPosition,
+                at = AnomalyTearWatcher.tearPositionAt,
+                source = AnomalyTearWatcher.tearPositionSource,
+                priority = 2,
+            },
+        }
+
+        local selectedAge = math.huge
+        local selectedPriority = math.huge
+        for _, candidate in ipairs(candidates) do
+            if candidate.position and candidate.at then
+                local age = now - candidate.at
+                if age >= 0 and age <= maxAge
+                    and (age < selectedAge
+                        or (age == selectedAge and candidate.priority < selectedPriority)) then
+                    selectedAge = age
+                    selectedPriority = candidate.priority
+                    cachedPosition = candidate.position
+                    cachedAt = candidate.at
+                    cachedSource = candidate.source
+                end
+            end
+        end
+
+        if not cachedPosition or not IsPlausibleTearPosition(cachedPosition) then
+            return "none"
+        end
+
+        local islandName, distanceSquared = GetNearestIslandForPosition(cachedPosition)
+        if not islandName then return "none" end
+
+        local sameIsland = previousIsland == islandName
+        local samePosition = previousPosition
+            and (cachedPosition - previousPosition).Magnitude <= 50
+
+        if sameIsland and samePosition then
+            stableReads += 1
+        else
+            stableReads = 1
+        end
+
+        previousIsland = islandName
+        previousPosition = cachedPosition
+        lastReason = "koordinat tertangkap melalui cache " .. tostring(cachedSource)
+        lastCandidateSummary = string.format(
+            "%s: %s (jarak XZ %.0f studs; usia %.2f detik)",
+            tostring(cachedSource),
+            tostring(islandName),
+            math.sqrt(distanceSquared),
+            now - cachedAt
+        )
+
+        if stableReads >= 2 then
+            return "ready", {
+                islandName = islandName,
+                distanceSquared = distanceSquared,
+                position = cachedPosition,
+                source = cachedSource,
+            }
+        end
+
+        return "pending"
+    end
+
     repeat
         -- Folder bisa sudah ada sebelum listener aktif, sementara anak Tear
         -- baru direplikasi belakangan. Refresh hanya subtree AnomalyTears.
@@ -2178,22 +2547,47 @@ local function GetAnomalyTearIsland(timeoutSeconds)
                         ))
                         -- Kembalikan koordinat XYZ dan sumber yang benar-benar dipilih
                         -- agar dapat ditampilkan pada webhook Discord.
+                        ClearAnomalyPositionCache()
                         return pollBestResult.islandName, nil, pollBestResult.position, pollBestResult.source
                     end
 
                     lastReason = "koordinat terbaca; menunggu konfirmasi kestabilan"
                 else
+                    local cacheStatus, cachedResult = TryCachedAnomalyPosition()
+                    if cacheStatus == "ready" then
+                        print(string.format(
+                            "[MBG Anomaly Tear] %s | posisi (%.2f, %.2f, %.2f) -> %s | cache",
+                            tostring(cachedResult.source),
+                            cachedResult.position.X, cachedResult.position.Y, cachedResult.position.Z,
+                            tostring(cachedResult.islandName)
+                        ))
+                        ClearAnomalyPositionCache()
+                        return cachedResult.islandName, nil, cachedResult.position, cachedResult.source
+                    elseif cacheStatus == "none" then
+                        previousIsland = nil
+                        previousPosition = nil
+                        stableReads = 0
+                        lastReason = "koordinat Tear tidak lolos pemeriksaan dan cache Opening tidak tersedia"
+                    end
+                end
+            elseif okRead then
+                local cacheStatus, cachedResult = TryCachedAnomalyPosition()
+                if cacheStatus == "ready" then
+                    print(string.format(
+                        "[MBG Anomaly Tear] %s | posisi (%.2f, %.2f, %.2f) -> %s | cache",
+                        tostring(cachedResult.source),
+                        cachedResult.position.X, cachedResult.position.Y, cachedResult.position.Z,
+                        tostring(cachedResult.islandName)
+                    ))
+                    ClearAnomalyPositionCache()
+                    return cachedResult.islandName, nil, cachedResult.position, cachedResult.source
+                elseif cacheStatus == "none" then
                     previousIsland = nil
                     previousPosition = nil
                     stableReads = 0
-                    lastReason = "koordinat terbaca tetapi tidak lolos pemeriksaan posisi"
+                    lastReason = "objek ditemukan tetapi tidak ada sumber koordinat yang berhasil dibaca"
+                    lastCandidateSummary = "Tidak ada kandidat posisi dari Model, Rift, Attachment, BasePart, atau cache Opening"
                 end
-            elseif okRead then
-                previousIsland = nil
-                previousPosition = nil
-                stableReads = 0
-                lastReason = "objek ditemukan tetapi tidak ada sumber koordinat yang berhasil dibaca"
-                lastCandidateSummary = "Tidak ada kandidat posisi dari Model, Rift, Attachment, atau BasePart"
             else
                 previousIsland = nil
                 previousPosition = nil
@@ -2203,10 +2597,22 @@ local function GetAnomalyTearIsland(timeoutSeconds)
         elseif not okFind then
             lastReason = "pencarian objek mengalami error: " .. tostring(tear)
         else
-            if AnomalyTearWatcher.folder then
-                lastReason = "folder AnomalyTears terlihat, tetapi objek Tear belum masuk/ter-replikasi ke client"
-            else
-                lastReason = "folder/objek Tear tidak terlihat di Workspace client; mungkin belum ter-replikasi atau berada di luar area streaming"
+            local cacheStatus, cachedResult = TryCachedAnomalyPosition()
+            if cacheStatus == "ready" then
+                print(string.format(
+                    "[MBG Anomaly Tear] %s | posisi (%.2f, %.2f, %.2f) -> %s | cache",
+                    tostring(cachedResult.source),
+                    cachedResult.position.X, cachedResult.position.Y, cachedResult.position.Z,
+                    tostring(cachedResult.islandName)
+                ))
+                ClearAnomalyPositionCache()
+                return cachedResult.islandName, nil, cachedResult.position, cachedResult.source
+            elseif cacheStatus == "none" then
+                if AnomalyTearWatcher.folder then
+                    lastReason = "folder AnomalyTears terlihat, tetapi objek Tear belum masuk/ter-replikasi ke client"
+                else
+                    lastReason = "objek Tear tidak terlihat dan belum ada cache Rift yang valid"
+                end
             end
         end
 
@@ -2216,10 +2622,14 @@ local function GetAnomalyTearIsland(timeoutSeconds)
     until os.clock() >= deadline
 
     local folderStatus = AnomalyTearWatcher.folder and "terlihat" or "tidak terlihat"
+    local openingStatus = AnomalyTearWatcher.openingFolder and "terlihat" or "tidak terlihat"
+    local tagStatus = AnomalyTearWatcher.taggedTearPositionAt and "pernah tertangkap" or "belum tertangkap"
     local diagnostic = string.format(
-        "Alasan: %s\nFolder AnomalyTears: %s\nObjek: %s\nKandidat: %s",
+        "Alasan: %s\nFolder AnomalyTears: %s\nFolder AnomalyTearOpenings: %s\nTag AnomalyTear: %s\nObjek: %s\nKandidat: %s",
         lastReason,
         folderStatus,
+        openingStatus,
+        tagStatus,
         lastObjectName or "belum ditemukan",
         lastCandidateSummary
     )
@@ -3658,7 +4068,7 @@ local function CreateUI()
     topBarFix.BackgroundColor3 = Color3.fromRGB(30, 30, 30); topBarFix.BorderSizePixel = 0; topBarFix.Parent = topBar
 
     local title = Instance.new("TextLabel")
-    title.Text = "🎣 Main Bareng Gengz Monitor (30 Nov 26)"; title.Size = UDim2.new(1, -80, 1, 0); title.Position = UDim2.new(0, 10, 0, 0)
+    title.Text = "🎣 Main Bareng Gengz Monitor (2 Dec 26)"; title.Size = UDim2.new(1, -80, 1, 0); title.Position = UDim2.new(0, 10, 0, 0)
     title.BackgroundTransparency = 1; title.TextColor3 = Color3.fromRGB(255, 255, 255)
     title.Font = Enum.Font.GothamBold; title.TextSize = 13; title.TextXAlignment = Enum.TextXAlignment.Left; title.Parent = topBar
 
