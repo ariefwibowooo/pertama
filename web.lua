@@ -1,5 +1,5 @@
 -- ============================================================
---  MBG Server Monitor V6 (Multi-Tear Isolation)  |  TIKTOK: @mainbarenggengz 
+--  MBG Server Monitor V8 (Opening Rift Event Tracking)  |  TIKTOK: @mainbarenggengz 
 -- ============================================================
 
 local HttpService                = game:GetService("HttpService")
@@ -2022,16 +2022,21 @@ local function IsAnomalyOpeningFolderName(name)
     return name == "anomalytearopenings" or name == "anomaly tear openings"
 end
 
--- V6: setiap Tear mempunyai record sendiri. Jangan memakai satu slot global
+-- V7: setiap Tear mempunyai record sendiri. Jangan memakai satu slot global
 -- untuk beberapa model yang bisa hidup bersamaan.
 local AnomalyTearRecords = {}
 local KnownTearPositionHistory = {}
-local ANOMALY_TEAR_EVENT_PREGRACE = 6       -- toleransi replikasi sedikit sebelum UI
-local ANOMALY_TEAR_EVENT_SETTLE = 1.50      -- tunggu batch replikasi sebelum memilih
+-- V8: Opening Rift dicatat per-Instance dan dapat menjadi sumber koordinat event.
+-- Snapshot yang sudah ada sebelum watcher aktif tetap dianggap lama.
+local AnomalyOpeningRecords = {}
+local ANOMALY_TEAR_EVENT_PREGRACE = 6
+local ANOMALY_OPENING_EVENT_PREGRACE = 12
+local ANOMALY_TEAR_EVENT_SETTLE = 1.50
 local ANOMALY_TEAR_POSITION_STABLE_READS = 2
 local ANOMALY_TEAR_POSITION_STABLE_DISTANCE = 2.5
 local ANOMALY_TEAR_KNOWN_LOCATION_DISTANCE = 8
 local ANOMALY_TEAR_POSITION_MAX_AGE = 8
+local ANOMALY_OPENING_POSITION_MAX_AGE = 45
 
 ResolveAnomalyTearModel = function(instance)
     local current = instance
@@ -2216,17 +2221,51 @@ local function RegisterTearModelsInFolder(folder, preexisting)
     end
 end
 
-local function CacheAnomalyRift(instance)
+local function CacheAnomalyRift(instance, isPreexisting)
     if not instance or not instance:IsA("BasePart") then return end
     if string.lower(tostring(instance.Name or "")) ~= "rift" then return end
 
     local openingAncestor = FindAncestorNamed(instance, IsAnomalyOpeningFolderName)
     if openingAncestor then
+        -- Jangan timpa identitas Opening lain ke satu cache global. Setiap Rift
+        -- memiliki waktu kemunculan, snapshot posisi, dan status event sendiri.
+        local record = AnomalyOpeningRecords[instance]
+        if not record then
+            record = {
+                rift = instance,
+                opening = openingAncestor,
+                firstSeenAt = isPreexisting and -math.huge or os.clock(),
+                preexisting = isPreexisting == true,
+                position = nil,
+                positionAt = nil,
+                positionSource = nil,
+                lastPositionSample = nil,
+                stablePositionReads = 0,
+                assignedEventId = nil,
+                reservedEventId = nil,
+            }
+            AnomalyOpeningRecords[instance] = record
+        end
+
         local position, source = GetCanonicalRiftPosition(instance, true)
         if position then
+            if record.lastPositionSample
+                and (position - record.lastPositionSample).Magnitude <= ANOMALY_TEAR_POSITION_STABLE_DISTANCE then
+                record.stablePositionReads = (record.stablePositionReads or 0) + 1
+            else
+                record.stablePositionReads = 1
+                record.lastPositionSample = position
+            end
+            record.position = position
+            record.positionAt = os.clock()
+            record.positionSource = "AnomalyTearOpenings > " .. tostring(source)
+            record.opening = openingAncestor
+
+            -- Variabel global lama dipertahankan hanya untuk kompatibilitas
+            -- diagnostik; pemilihan V8 tidak membaca cache global ini.
             AnomalyTearWatcher.openingPosition = position
-            AnomalyTearWatcher.openingPositionAt = os.clock()
-            AnomalyTearWatcher.openingPositionSource = source
+            AnomalyTearWatcher.openingPositionAt = record.positionAt
+            AnomalyTearWatcher.openingPositionSource = record.positionSource
         end
         return
     end
@@ -2243,7 +2282,7 @@ local function CacheAnomalyRift(instance)
     end
 end
 
-local function BindAnomalyTearOpeningsFolder(folder)
+local function BindAnomalyTearOpeningsFolder(folder, preexisting)
     if not folder then return end
     AnomalyTearWatcher.openingFolder = folder
 
@@ -2254,11 +2293,17 @@ local function BindAnomalyTearOpeningsFolder(folder)
 
     -- Opening dapat berisi Part Rift langsung; tangkap juga jika Rift baru masuk belakangan.
     AnomalyTearWatcher.openingFolderConnection = folder.DescendantAdded:Connect(function(instance)
-        CacheAnomalyRift(instance)
+        CacheAnomalyRift(instance, false)
     end)
 
-    -- Jangan memakai snapshot opening yang sudah ada saat script mulai:
-    -- itu bisa berasal dari claim/event sebelumnya. Hanya clone baru yang dicatat.
+    -- Catat snapshot awal sebagai preexisting. Posisi ini tidak boleh dipakai
+    -- untuk event baru karena bisa berasal dari event/claim sebelumnya.
+    local okDesc, descendants = pcall(function() return folder:GetDescendants() end)
+    if okDesc and descendants then
+        for _, descendant in ipairs(descendants) do
+            CacheAnomalyRift(descendant, preexisting == true)
+        end
+    end
 end
 
 local function CaptureTaggedAnomalyTear(model)
@@ -2408,7 +2453,7 @@ local function StartAnomalyTearWatcher()
 
     local okOpening, openingFolder = pcall(FindAnomalyTearOpeningsFolder)
     if okOpening and openingFolder then
-        BindAnomalyTearOpeningsFolder(openingFolder)
+        BindAnomalyTearOpeningsFolder(openingFolder, true)
     end
 
     Workspace.DescendantAdded:Connect(function(instance)
@@ -2420,12 +2465,12 @@ local function StartAnomalyTearWatcher()
         end
 
         if IsAnomalyOpeningFolderName(name) then
-            BindAnomalyTearOpeningsFolder(instance)
+            BindAnomalyTearOpeningsFolder(instance, false)
             return
         end
 
         if name == "rift" then
-            CacheAnomalyRift(instance)
+            CacheAnomalyRift(instance, false)
         end
 
         if IsTearObjectName(name) then
@@ -2649,8 +2694,8 @@ local function GetAnomalyTearIsland(timeoutSeconds, eventContext)
 
     StartAnomalyTearWatcher()
 
-    local lastReason = "belum ada Model Tear baru yang cocok dengan notifikasi ini"
-    local lastCandidateSummary = "Tidak ada kandidat Tear baru untuk event ini"
+    local lastReason = "belum ada Model Tear atau Opening Rift baru yang cocok dengan notifikasi ini"
+    local lastCandidateSummary = "Tidak ada kandidat Tear/Opening baru untuk event ini"
     local lastObjectName = nil
     local selectedModel = nil
     local previousPosition = nil
@@ -2665,6 +2710,7 @@ local function GetAnomalyTearIsland(timeoutSeconds, eventContext)
 
         local eligible = {}
         local visibleCount = 0
+        local openingVisibleCount = 0
         for model, record in pairs(AnomalyTearRecords) do
             UpdateAnomalyTearRecord(model, record)
             if record.active then visibleCount += 1 end
@@ -2708,17 +2754,97 @@ local function GetAnomalyTearIsland(timeoutSeconds, eventContext)
             end
         end
 
+        -- V8: Opening Rift adalah sumber koordinat event yang berdiri sendiri.
+        -- Periksa hanya Instance yang baru muncul di jendela event ini; jangan
+        -- memakai Opening yang sudah ada ketika watcher mulai.
+        for rift, record in pairs(AnomalyOpeningRecords) do
+            if record.firstSeenAt ~= -math.huge
+                and (os.clock() - record.firstSeenAt) > 180
+                and record.assignedEventId == nil then
+                AnomalyOpeningRecords[rift] = nil
+            else
+            local isInWorkspace = false
+            local okParent, parentState = pcall(function()
+                return rift:IsDescendantOf(Workspace)
+            end)
+            isInWorkspace = okParent and parentState or false
+
+            if isInWorkspace then
+                local position, source = GetCanonicalRiftPosition(rift, true)
+                if position then
+                    if record.lastPositionSample
+                        and (position - record.lastPositionSample).Magnitude <= ANOMALY_TEAR_POSITION_STABLE_DISTANCE then
+                        record.stablePositionReads = (record.stablePositionReads or 0) + 1
+                    else
+                        record.stablePositionReads = 1
+                        record.lastPositionSample = position
+                    end
+                    record.position = position
+                    record.positionAt = os.clock()
+                    record.positionSource = "AnomalyTearOpenings > " .. tostring(source)
+                end
+            end
+
+            if record.position then openingVisibleCount += 1 end
+            local belongsToWindow = record.preexisting ~= true
+                and record.firstSeenAt
+                and record.firstSeenAt >= (eventDetectedAt - ANOMALY_OPENING_EVENT_PREGRACE)
+                and record.firstSeenAt <= deadline
+            local notAssigned = record.assignedEventId == nil
+                and (record.reservedEventId == nil or record.reservedEventId == eventId)
+            local positionFresh = record.positionAt
+                and (os.clock() - record.positionAt) <= ANOMALY_OPENING_POSITION_MAX_AGE
+            -- Opening sudah di-Untrack sebelum di-clone; satu snapshot CFrame
+            -- valid cukup dipakai karena objek ini bisa sangat singkat di client.
+            local positionStable = record.position ~= nil
+
+            if belongsToWindow and notAssigned and positionFresh and positionStable and record.position then
+                local islandName, distanceSquared, mapSource = GetNearestIslandForPosition(record.position)
+                if islandName then
+                    -- Jika model Tear dan Opening Rift menunjuk lokasi yang sama,
+                    -- satukan sebagai satu kandidat fisik agar tidak dianggap ambigu.
+                    local duplicate = nil
+                    for _, candidate in ipairs(eligible) do
+                        if (candidate.position - record.position).Magnitude <= ANOMALY_TEAR_KNOWN_LOCATION_DISTANCE then
+                            duplicate = candidate
+                            break
+                        end
+                    end
+                    if duplicate then
+                        duplicate.openingRecords = duplicate.openingRecords or {}
+                        table.insert(duplicate.openingRecords, record)
+                    else
+                        table.insert(eligible, {
+                            model = nil,
+                            rift = rift,
+                            record = record,
+                            openingRecords = { record },
+                            islandName = islandName,
+                            distanceSquared = distanceSquared,
+                            mapSource = mapSource,
+                            position = record.position,
+                            source = record.positionSource or "Opening Rift snapshot",
+                        })
+                    end
+                else
+                    lastReason = "koordinat Opening Rift terbaca, tetapi pemetaan pulau belum meyakinkan: " .. tostring(mapSource)
+                end
+            end
+            end -- cleanup guard
+        end
+
         if #eligible == 1 then
             local candidate = eligible[1]
-            lastObjectName = candidate.model:GetFullName()
+            local candidateInstance = candidate.model or candidate.rift
+            lastObjectName = candidateInstance and candidateInstance:GetFullName() or "Opening Rift"
             lastCandidateSummary = string.format(
-                "%s -> %s (model terlihat %.2f detik sebelum/sesudah notif; %s)",
+                "%s -> %s (objek terlihat %.2f detik sebelum/sesudah notif; %s)",
                 tostring(candidate.source), candidate.islandName,
                 math.abs(candidate.record.firstSeenAt - eventDetectedAt),
                 tostring(candidate.mapSource or "pemetaan terverifikasi")
             )
 
-            local sameModel = selectedModel == candidate.model
+            local sameModel = selectedModel == candidateInstance
             local samePosition = previousPosition
                 and (candidate.position - previousPosition).Magnitude <= 50
             local sameIsland = previousIsland == candidate.islandName
@@ -2726,7 +2852,7 @@ local function GetAnomalyTearIsland(timeoutSeconds, eventContext)
             if sameModel and samePosition and sameIsland then
                 stableReads += 1
             else
-                selectedModel = candidate.model
+                selectedModel = candidateInstance
                 previousPosition = candidate.position
                 previousIsland = candidate.islandName
                 stableReads = 1
@@ -2741,15 +2867,21 @@ local function GetAnomalyTearIsland(timeoutSeconds, eventContext)
                 -- Ini mencegah dua notifikasi concurrent memakai satu model yang sama.
                 candidate.record.reservedEventId = eventId
                 candidate.record.assignedEventId = eventId
+                if candidate.openingRecords then
+                    for _, openingRecord in ipairs(candidate.openingRecords) do
+                        openingRecord.reservedEventId = eventId
+                        openingRecord.assignedEventId = eventId
+                    end
+                end
                 print(string.format(
-                    "[MBG Anomaly Tear] Event %s memilih model %s | (%.2f, %.2f, %.2f) -> %s | sumber: %s",
-                    tostring(eventId), tostring(candidate.model:GetFullName()),
+                    "[MBG Anomaly Tear] Event %s memilih objek %s | (%.2f, %.2f, %.2f) -> %s | sumber: %s",
+                    tostring(eventId), tostring(candidateInstance and candidateInstance:GetFullName() or "Opening Rift"),
                     candidate.position.X, candidate.position.Y, candidate.position.Z,
                     candidate.islandName, tostring(candidate.source)
                 ))
                 return candidate.islandName, nil, candidate.position, candidate.source
             end
-            lastReason = "satu model Tear baru cocok; menunggu kestabilan dan kemungkinan model kedua"
+            lastReason = "satu kandidat Tear/Opening baru cocok; menunggu kestabilan dan kemungkinan kandidat kedua"
         elseif #eligible > 1 then
             selectedModel = nil
             previousPosition = nil
@@ -2759,10 +2891,11 @@ local function GetAnomalyTearIsland(timeoutSeconds, eventContext)
             local names = {}
             for i, candidate in ipairs(eligible) do
                 if i <= 4 then
-                    table.insert(names, string.format("%s=%s", candidate.model:GetFullName(), candidate.islandName))
+                    local instance = candidate.model or candidate.rift
+                    table.insert(names, string.format("%s=%s", instance and instance:GetFullName() or "Opening Rift", candidate.islandName))
                 end
             end
-            lastReason = string.format("ada %d Model Tear baru yang sama-sama cocok; pasangan event ambigu", #eligible)
+            lastReason = string.format("ada %d kandidat Tear/Opening yang sama-sama cocok; pasangan event ambigu", #eligible)
             lastCandidateSummary = table.concat(names, " | ")
         else
             selectedModel = nil
@@ -2802,10 +2935,15 @@ local function GetAnomalyTearIsland(timeoutSeconds, eventContext)
                         visibleCount
                     )
                 end
+            elseif openingVisibleCount > 0 then
+                lastReason = string.format(
+                    "%d Opening Rift terlihat, tetapi tidak ada snapshot baru yang lolos pencocokan event dan validasi koordinat",
+                    openingVisibleCount
+                )
             else
-                lastReason = "model Tear untuk notifikasi ini belum terlihat/direplikasi ke client selama jendela pencarian"
+                lastReason = "Model Tear/Opening Rift untuk notifikasi ini belum terlihat/direplikasi ke client selama jendela pencarian"
             end
-            lastCandidateSummary = "Tear lama, lokasi yang pernah tercatat, dan pasangan ambigu tidak dipakai"
+            lastCandidateSummary = "Objek lama, snapshot preexisting, lokasi yang pernah tercatat, dan pasangan ambigu tidak dipakai"
         end
 
         if os.clock() < deadline then
@@ -2820,8 +2958,8 @@ local function GetAnomalyTearIsland(timeoutSeconds, eventContext)
         if record.active then activeCount += 1 end
     end
     local diagnostic = string.format(
-        "Event ID: %s\nAlasan: %s\nTear aktif yang tercatat: %d\nFolder AnomalyTears: %s\nFolder AnomalyTearOpenings: %s\nObjek kandidat: %s\nKandidat: %s\nCatatan: identitas model dipisah per Instance; lokasi yang pernah terlihat dikecualikan. Waktu stream-in client bukan ID spawn server.",
-        tostring(eventId), lastReason, activeCount, folderStatus, openingFolderStatus,
+        "Event ID: %s\nAlasan: %s\nTear aktif yang tercatat: %d\nOpening Rift tercatat: %d\nFolder AnomalyTears: %s\nFolder AnomalyTearOpenings: %s\nObjek kandidat: %s\nKandidat: %s\nCatatan: Tear dan Opening Rift dipisah per Instance; snapshot preexisting dikecualikan. Waktu stream-in client bukan ID spawn server.",
+        tostring(eventId), lastReason, activeCount, openingVisibleCount, folderStatus, openingFolderStatus,
         lastObjectName or "belum dipasangkan", lastCandidateSummary
     )
 
@@ -4248,7 +4386,7 @@ local function CreateUI()
     topBarFix.BackgroundColor3 = Color3.fromRGB(30, 30, 30); topBarFix.BorderSizePixel = 0; topBarFix.Parent = topBar
 
     local title = Instance.new("TextLabel")
-    title.Text = "🎣 Main Bareng Gengz Monitor (2 Dec 26)"; title.Size = UDim2.new(1, -80, 1, 0); title.Position = UDim2.new(0, 10, 0, 0)
+    title.Text = "🎣 Main Bareng Gengz Monitor (3 Dec 26)"; title.Size = UDim2.new(1, -80, 1, 0); title.Position = UDim2.new(0, 10, 0, 0)
     title.BackgroundTransparency = 1; title.TextColor3 = Color3.fromRGB(255, 255, 255)
     title.Font = Enum.Font.GothamBold; title.TextSize = 13; title.TextXAlignment = Enum.TextXAlignment.Left; title.Parent = topBar
 
