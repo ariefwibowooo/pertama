@@ -1697,7 +1697,21 @@ end
 -- RiftProximity menyimpan skala VFX pada module yang sama dengan controller game.
 -- GetScale() tersedia pada source module dan dipakai untuk mengembalikan posisi
 -- Rift dari posisi visual yang sudah di-scale ke posisi RestCFrame.
+local RiftProximityApiCache = nil
+local RiftProximityApiLastAttempt = -math.huge
+
 local function GetRiftProximityApi()
+    if RiftProximityApiCache and type(RiftProximityApiCache.GetScale) == "function" then
+        return RiftProximityApiCache
+    end
+
+    -- Jangan require berulang-ulang setiap frame/poll. Coba lagi berkala bila
+    -- Controllers belum tersedia saat script pertama kali dijalankan.
+    if os.clock() - RiftProximityApiLastAttempt < 2 then
+        return nil
+    end
+    RiftProximityApiLastAttempt = os.clock()
+
     local controllers = ReplicatedStorage:FindFirstChild("Controllers")
     local anomalyController = controllers and controllers:FindFirstChild("AnomalyTearController")
     local proximityModule = anomalyController and anomalyController:FindFirstChild("RiftProximity")
@@ -1707,34 +1721,51 @@ local function GetRiftProximityApi()
 
     local ok, api = pcall(require, proximityModule)
     if ok and type(api) == "table" and type(api.GetScale) == "function" then
+        RiftProximityApiCache = api
         return api
     end
     return nil
 end
 
-local function GetCanonicalRiftPosition(rift, isOpeningClone)
+local function GetCanonicalRiftPosition(rift, isOpeningClone, tearModel)
     if not rift or not rift:IsA("BasePart") then
         return nil, "Rift tidak valid"
     end
 
-    local okPosition, rawPosition = pcall(function() return rift.Position end)
+    local okPosition, rawPosition = pcall(function()
+        return rift.CFrame.Position
+    end)
     if not okPosition or typeof(rawPosition) ~= "Vector3"
         or not IsFiniteCoordinate(rawPosition.X)
         or not IsFiniteCoordinate(rawPosition.Y)
         or not IsFiniteCoordinate(rawPosition.Z) then
-        return nil, "Rift.Position tidak dapat dibaca"
+        return nil, "Rift.CFrame.Position tidak dapat dibaca"
     end
 
-    -- AnomalyTearController memanggil Untrack(Rift) sebelum Clone() ke folder
-    -- AnomalyTearOpenings. Untrack tanpa argumen menjalankan apply(..., 1),
-    -- sehingga CFrame clone kembali ke RestCFrame. Posisi clone dapat dipakai.
+    -- Untuk Model dengan PrimaryPart = Rift, GetPivot()/WorldPivot seharusnya
+    -- berimpit dengan pivot Rift. Pakai GetPivot sebagai pembacaan utama bila
+    -- konsisten; bila ada PivotOffset non-nol, posisi PrimaryPart tetap acuan.
+    local pivotSource = "Rift.CFrame.Position"
+    if tearModel and tearModel:IsA("Model") then
+        local okModelPivot, modelPivot = pcall(function()
+            return tearModel:GetPivot()
+        end)
+        if okModelPivot and typeof(modelPivot) == "CFrame"
+            and (modelPivot.Position - rawPosition).Magnitude <= 2 then
+            rawPosition = modelPivot.Position
+            pivotSource = "Tear:GetPivot().Position / WorldPivot"
+        end
+    end
+
+    -- Controller game memanggil Untrack(Rift) tanpa argumen sebelum Clone()
+    -- ke AnomalyTearOpenings. Untrack mengembalikan scale ke 1 dahulu.
     if isOpeningClone then
-        return rawPosition, "AnomalyTearOpenings.Rift.Position (sesudah Untrack)"
+        return rawPosition, "AnomalyTearOpenings.Rift (sesudah Untrack)"
     end
 
     local api = GetRiftProximityApi()
     if not api then
-        return nil, "RiftProximity.GetScale tidak tersedia; posisi visual belum dapat dikoreksi"
+        return nil, "RiftProximity.GetScale belum tersedia; posisi visual tidak dikoreksi"
     end
 
     local okScale, scale = pcall(function() return api.GetScale(rift) end)
@@ -1743,28 +1774,31 @@ local function GetCanonicalRiftPosition(rift, isOpeningClone)
         return nil, "RiftProximity.GetScale gagal dibaca"
     end
 
-    -- Animasi grow memakai overshoot dan sesaat dapat menghasilkan scale > 1.
-    -- Karena itu koreksi perlu dilakukan untuk scale di bawah maupun di atas 1.
     if math.abs(scale - 1) <= 0.0001 then
-        return rawPosition, "Rift.Position (scale 1)"
+        return rawPosition, pivotSource .. " (scale 1)"
     end
 
-    -- RiftProximity.Track menyimpan Portal.WorldPosition sebagai pivot.
-    -- apply() mengubah posisi dengan Pvisual = pivot + (Prest - pivot) * scale.
-    -- Balikkan transformasi untuk memperoleh posisi sebelum efek visual.
+    -- Berdasarkan source RiftProximity.apply():
+    --   RiftPosition = Pivot + (RestPosition - Pivot) * scale
+    --   Portal.Position = PortalRestPosition * scale
+    -- Karena dua transformasi tersebut saling mengimbangi, Portal.WorldPosition
+    -- tetap berada di Pivot. Maka rumus invers berikut mengembalikan RestPosition.
     local portal = rift:FindFirstChild("Portal")
     if portal and portal:IsA("Attachment") then
-        local okPivot, pivot = pcall(function() return portal.WorldPosition end)
-        if okPivot and typeof(pivot) == "Vector3" then
-            local restored = pivot + (rawPosition - pivot) / scale
-            return restored, string.format("Rift.Position dikoreksi (scale %.3f, Portal pivot)", scale)
+        local okPivot, fixedPivot = pcall(function() return portal.WorldPosition end)
+        if okPivot and typeof(fixedPivot) == "Vector3"
+            and IsFiniteCoordinate(fixedPivot.X)
+            and IsFiniteCoordinate(fixedPivot.Y)
+            and IsFiniteCoordinate(fixedPivot.Z) then
+            local restored = fixedPivot + (rawPosition - fixedPivot) / scale
+            return restored, string.format("%s dikoreksi dari VFX (scale %.3f)", pivotSource, scale)
         end
-        return nil, "Portal pivot tidak dapat dibaca saat Rift sedang di-scale"
+        return nil, "Portal.WorldPosition tidak dapat dibaca saat Rift di-scale"
     end
 
-    -- Bila Portal tidak ada, Track() menggunakan posisi awal Rift itu sendiri
-    -- sebagai pivot. Dalam kondisi tersebut, transformasi tidak menggeser origin.
-    return rawPosition, string.format("Rift.Position (scale %.3f, tanpa Portal pivot)", scale)
+    -- Source RiftProximity menetapkan Pivot = Rift.Position jika Portal tidak ada.
+    -- Dengan Pivot tepat di pusat Rift, skala tidak menggeser posisi pusat.
+    return rawPosition, string.format("%s (scale %.3f, tanpa Portal)", pivotSource, scale)
 end
 
 local function FindAnomalyTearsFolder()
@@ -1991,8 +2025,13 @@ end
 -- V6: setiap Tear mempunyai record sendiri. Jangan memakai satu slot global
 -- untuk beberapa model yang bisa hidup bersamaan.
 local AnomalyTearRecords = {}
-local ANOMALY_TEAR_EVENT_PREGRACE = 6       -- model dapat masuk client sesaat sebelum UI
-local ANOMALY_TEAR_EVENT_SETTLE = 1.25      -- beri waktu untuk mendeteksi Tear kedua
+local KnownTearPositionHistory = {}
+local ANOMALY_TEAR_EVENT_PREGRACE = 6       -- toleransi replikasi sedikit sebelum UI
+local ANOMALY_TEAR_EVENT_SETTLE = 1.50      -- tunggu batch replikasi sebelum memilih
+local ANOMALY_TEAR_POSITION_STABLE_READS = 2
+local ANOMALY_TEAR_POSITION_STABLE_DISTANCE = 2.5
+local ANOMALY_TEAR_KNOWN_LOCATION_DISTANCE = 8
+local ANOMALY_TEAR_POSITION_MAX_AGE = 8
 
 ResolveAnomalyTearModel = function(instance)
     local current = instance
@@ -2018,6 +2057,38 @@ local function GetAnomalyTearRift(model)
     return nil
 end
 
+local function RememberKnownTearLocation(model, record, position)
+    if record.locationHistoryChecked or typeof(position) ~= "Vector3" then
+        return
+    end
+
+    for _, known in ipairs(KnownTearPositionHistory) do
+        if known.model ~= model
+            and (position - known.position).Magnitude <= ANOMALY_TEAR_KNOWN_LOCATION_DISTANCE then
+            record.locationHistoryChecked = true
+            record.reusedKnownLocation = true
+            record.reusedKnownModelName = known.modelName or "model Tear sebelumnya"
+            record.reusedKnownAt = known.observedAt
+            return
+        end
+    end
+
+    local entry = {
+        model = model,
+        modelName = model:GetFullName(),
+        position = position,
+        observedAt = os.clock(),
+    }
+    table.insert(KnownTearPositionHistory, entry)
+    record.locationHistoryChecked = true
+    record.knownLocationEntry = entry
+
+    -- Batasi memori selama sesi panjang tanpa menghapus lokasi yang baru dikenal.
+    if #KnownTearPositionHistory > 500 then
+        table.remove(KnownTearPositionHistory, 1)
+    end
+end
+
 local function UpdateAnomalyTearRecord(model, record)
     if not model or not record then return end
     local okActive, active = pcall(function()
@@ -2031,12 +2102,36 @@ local function UpdateAnomalyTearRecord(model, record)
 
     record.removedAt = nil
     local okRift, rift = pcall(GetAnomalyTearRift, model)
-    if not okRift or not rift then return end
-    local position, source = GetCanonicalRiftPosition(rift, false)
-    if position then
-        record.position = position
-        record.positionAt = os.clock()
-        record.positionSource = "Model " .. model:GetFullName() .. " > " .. tostring(source)
+    if not okRift or not rift then
+        record.positionError = "PrimaryPart/Rift belum tersedia"
+        return
+    end
+
+    local position, source = GetCanonicalRiftPosition(rift, false, model)
+    if not position then
+        record.positionError = tostring(source or "posisi Rift belum dapat dibaca")
+        return
+    end
+
+    local now = os.clock()
+    if record.lastPositionSample
+        and (position - record.lastPositionSample).Magnitude <= ANOMALY_TEAR_POSITION_STABLE_DISTANCE then
+        record.stablePositionReads = (record.stablePositionReads or 0) + 1
+    else
+        record.stablePositionReads = 1
+        record.lastPositionSample = position
+    end
+
+    record.position = position
+    record.positionAt = now
+    record.positionSource = "Model " .. model:GetFullName() .. " > " .. tostring(source)
+    record.positionError = nil
+
+    -- Model yang memang sudah ada saat watcher mulai adalah lokasi lama,
+    -- sehingga harus masuk riwayat sebelum dipakai untuk event berikutnya.
+    if record.preexisting == true
+        or (record.stablePositionReads or 0) >= ANOMALY_TEAR_POSITION_STABLE_READS then
+        RememberKnownTearLocation(model, record, position)
     end
 end
 
@@ -2051,14 +2146,23 @@ TrackAnomalyTearModel = function(model, preexisting)
     if not record then
         record = {
             model = model,
-            -- Model yang sudah ada saat watcher mulai tidak boleh dianggap sebagai spawn baru.
+            -- Hanya model yang pertama kali ditemukan oleh scan awal yang ditandai lama.
+            -- Jika event DescendantAdded sudah mencatat model, scan awal tidak boleh
+            -- mengubah firstSeenAt dan menghapus bukti bahwa model baru saja masuk.
             firstSeenAt = preexisting and -math.huge or os.clock(),
+            preexisting = preexisting == true,
             position = nil,
             positionAt = nil,
             positionSource = nil,
+            positionError = nil,
+            lastPositionSample = nil,
+            stablePositionReads = 0,
             active = true,
             removedAt = nil,
             assignedEventId = nil,
+            reservedEventId = nil,
+            reusedKnownLocation = false,
+            locationHistoryChecked = false,
             connections = {},
         }
         AnomalyTearRecords[model] = record
@@ -2082,17 +2186,17 @@ TrackAnomalyTearModel = function(model, preexisting)
 
         local okDestroy, destroyConnection = pcall(function()
             return model.Destroying:Connect(function()
+                -- Snapshot sebelum instance benar-benar dilepas.
+                UpdateAnomalyTearRecord(model, record)
                 record.active = false
                 record.removedAt = os.clock()
-                UpdateAnomalyTearRecord(model, record)
             end)
         end)
         if okDestroy and destroyConnection then table.insert(record.connections, destroyConnection) end
-    elseif preexisting then
-        -- Jika baru ditemukan oleh scan awal, tandai sebagai objek lama.
-        record.firstSeenAt = -math.huge
     end
 
+    -- Jangan pernah mengubah record yang telah terdeteksi oleh DescendantAdded
+    -- menjadi preexisting hanya karena scan/tag listener menemukannya lagi.
     UpdateAnomalyTearRecord(model, record)
     return record
 end
@@ -2130,7 +2234,7 @@ local function CacheAnomalyRift(instance)
     local tearAncestor = FindAncestorNamed(instance, IsTearObjectName)
     local tearsFolderAncestor = FindAncestorNamed(instance, IsAnomalyFolderName)
     if tearAncestor and tearsFolderAncestor then
-        local position, source = GetCanonicalRiftPosition(instance, false)
+        local position, source = GetCanonicalRiftPosition(instance, false, tearAncestor)
         if position then
             AnomalyTearWatcher.tearPosition = position
             AnomalyTearWatcher.tearPositionAt = os.clock()
@@ -2188,7 +2292,7 @@ local function CaptureTaggedAnomalyTear(model)
         part = rift
     end
 
-    local position, source = GetCanonicalRiftPosition(part, false)
+    local position, source = GetCanonicalRiftPosition(part, false, model)
     if not position then return nil end
 
     AnomalyTearWatcher.taggedTearModel = model
@@ -2358,6 +2462,8 @@ local function StartAnomalyTearWatcher()
         if removedModel then
             local record = AnomalyTearRecords[removedModel]
             if record and (removedModel == instance or not removedModel:IsDescendantOf(Workspace)) then
+                -- Ambil posisi terakhir selagi model masih bisa dibaca, lalu tandai nonaktif.
+                UpdateAnomalyTearRecord(removedModel, record)
                 record.active = false
                 record.removedAt = record.removedAt or os.clock()
             end
@@ -2432,36 +2538,105 @@ local function GetTearPositionCandidates(tear)
 
     if not rift then return candidates end
 
-    local position, source = GetCanonicalRiftPosition(rift, false)
+    local position, source = GetCanonicalRiftPosition(rift, false, tear:IsA("Model") and tear or nil)
     if position then
         table.insert(candidates, { position = position, source = source })
     end
     return candidates
 end
 
+local IslandDisplayAliases = {
+    ["Pirate's Cove"] = "Pirate Cove",
+}
+
+local function GetIslandFromWorkspaceBounds(position)
+    local islandsFolder = Workspace:FindFirstChild("Islands")
+    if not islandsFolder then return nil, nil, "Workspace.Islands tidak tersedia" end
+
+    local matches = {}
+    for _, islandModel in ipairs(islandsFolder:GetChildren()) do
+        if islandModel:IsA("Model") then
+            local okBounds, boxCFrame, boxSize = pcall(function()
+                return islandModel:GetBoundingBox()
+            end)
+            if okBounds and typeof(boxCFrame) == "CFrame" and typeof(boxSize) == "Vector3"
+                and boxSize.X > 1 and boxSize.Y > 1 and boxSize.Z > 1 then
+                local localPosition = boxCFrame:PointToObjectSpace(position)
+                local marginX, marginZ = 45, 45
+                local marginY = math.max(180, math.min(450, boxSize.Y * 0.12))
+                if math.abs(localPosition.X) <= boxSize.X / 2 + marginX
+                    and math.abs(localPosition.Y) <= boxSize.Y / 2 + marginY
+                    and math.abs(localPosition.Z) <= boxSize.Z / 2 + marginZ then
+                    local volume = boxSize.X * boxSize.Y * boxSize.Z
+                    table.insert(matches, {
+                        name = IslandDisplayAliases[islandModel.Name] or islandModel.Name,
+                        volume = volume,
+                        modelName = islandModel.Name,
+                    })
+                end
+            end
+        end
+    end
+
+    if #matches == 0 then return nil, nil, "tidak masuk bounds model pulau yang tersedia" end
+    table.sort(matches, function(a, b) return a.volume < b.volume end)
+
+    -- Jika dua bounds yang sama-sama cocok memiliki ukuran hampir sama, jangan
+    -- menebak model pulau yang benar. Model yang jauh lebih kecil lebih spesifik
+    -- (contoh: Copper Canyon Mines di dalam kawasan Copper Canyon).
+    if #matches > 1 and matches[2].volume <= matches[1].volume * 1.25 then
+        return nil, nil, "posisi berada pada bounds beberapa pulau; hasil ambigu"
+    end
+
+    return matches[1].name, 0, "Workspace.Islands model bounds: " .. matches[1].modelName
+end
+
 local function GetNearestIslandForPosition(position)
-    local nearestName = nil
-    local nearestDistanceSquared = math.huge
+    if typeof(position) ~= "Vector3"
+        or not IsFiniteCoordinate(position.X)
+        or not IsFiniteCoordinate(position.Y)
+        or not IsFiniteCoordinate(position.Z) then
+        return nil, math.huge, "koordinat tidak valid"
+    end
+
+    -- Utamakan geometri model pulau bila tersedia di client.
+    local boundsName, boundsDistance, boundsSource = GetIslandFromWorkspaceBounds(position)
+    if boundsName then
+        return boundsName, boundsDistance, boundsSource
+    end
+
+    local nearestName, nearestDistanceSquared = nil, math.huge
+    local secondName, secondDistanceSquared = nil, math.huge
 
     for _, islandData in ipairs(ANOMALY_ISLAND_COORDINATES) do
-        -- X/Z dipakai agar ketinggian Rift tidak memengaruhi nama pulau.
         local dx = position.X - islandData.position.X
         local dz = position.Z - islandData.position.Z
         local distanceSquared = dx * dx + dz * dz
 
         if distanceSquared < nearestDistanceSquared then
+            secondName, secondDistanceSquared = nearestName, nearestDistanceSquared
             nearestDistanceSquared = distanceSquared
             nearestName = islandData.name
+        elseif distanceSquared < secondDistanceSquared and islandData.name ~= nearestName then
+            secondName, secondDistanceSquared = islandData.name, distanceSquared
         end
     end
 
-    -- SpawnLocation hanya titik referensi, bukan batas pulau. Jika terlalu jauh,
-    -- jangan memaksakan nama pulau terdekat karena bisa menjadi tebakan yang salah.
-    if not nearestName or math.sqrt(nearestDistanceSquared) > ANOMALY_MAX_SPAWN_ANCHOR_DISTANCE then
-        return nil, nearestDistanceSquared
+    local nearestDistance = math.sqrt(nearestDistanceSquared)
+    if not nearestName or nearestDistance > ANOMALY_MAX_SPAWN_ANCHOR_DISTANCE then
+        return nil, nearestDistanceSquared, "melewati batas referensi SpawnLocation"
     end
 
-    return nearestName, nearestDistanceSquared
+    -- Jika dua nama pulau berbeda hampir sama dekat, lebih baik Unknown daripada
+    -- salah label karena referensinya saling berdekatan.
+    if secondName and secondName ~= nearestName then
+        local secondDistance = math.sqrt(secondDistanceSquared)
+        if secondDistance - nearestDistance < 35 then
+            return nil, nearestDistanceSquared, "dua referensi pulau terlalu berdekatan; hasil ambigu"
+        end
+    end
+
+    return nearestName, nearestDistanceSquared, "referensi SpawnLocation terdekat"
 end
 
 local function GetAnomalyTearIsland(timeoutSeconds, eventContext)
@@ -2499,22 +2674,37 @@ local function GetAnomalyTearIsland(timeoutSeconds, eventContext)
             local belongsToWindow = record.firstSeenAt
                 and record.firstSeenAt >= earliestAt
                 and record.firstSeenAt <= deadline
-            local notAssigned = record.assignedEventId == nil or record.assignedEventId == eventId
+            local notAssigned = record.assignedEventId == nil
+                and (record.reservedEventId == nil or record.reservedEventId == eventId)
             local retainedAfterRemoval = record.removedAt == nil
                 or (record.removedAt >= earliestAt and record.removedAt <= deadline)
+            local positionFresh = record.positionAt
+                and (os.clock() - record.positionAt) <= ANOMALY_TEAR_POSITION_MAX_AGE
+            local positionStable = (record.stablePositionReads or 0) >= ANOMALY_TEAR_POSITION_STABLE_READS
+            local locationNotReused = record.reusedKnownLocation ~= true
 
-            if belongsToWindow and notAssigned and retainedAfterRemoval and record.position then
-                local islandName, distanceSquared = GetNearestIslandForPosition(record.position)
+            if belongsToWindow and notAssigned and retainedAfterRemoval
+                and positionFresh and positionStable and locationNotReused and record.position then
+                local islandName, distanceSquared, mapSource = GetNearestIslandForPosition(record.position)
                 if islandName then
                     table.insert(eligible, {
                         model = model,
                         record = record,
                         islandName = islandName,
                         distanceSquared = distanceSquared,
+                        mapSource = mapSource,
                         position = record.position,
                         source = record.positionSource or "Tear model snapshot",
                     })
+                else
+                    lastReason = "koordinat terbaca, tetapi pemetaan pulau tidak cukup meyakinkan: " .. tostring(mapSource)
                 end
+            elseif belongsToWindow and record.reusedKnownLocation then
+                lastReason = "model baru terlihat pada lokasi yang sudah tercatat; kemungkinan Tear lama stream-in ulang"
+            elseif belongsToWindow and record.positionError then
+                lastReason = tostring(record.positionError)
+            elseif belongsToWindow and record.position and not positionStable then
+                lastReason = "koordinat Rift belum stabil; menunggu pembacaan berikutnya"
             end
         end
 
@@ -2522,10 +2712,10 @@ local function GetAnomalyTearIsland(timeoutSeconds, eventContext)
             local candidate = eligible[1]
             lastObjectName = candidate.model:GetFullName()
             lastCandidateSummary = string.format(
-                "%s -> %s (jarak XZ %.0f; model baru %.2f detik sebelum/sesudah notif)",
+                "%s -> %s (model terlihat %.2f detik sebelum/sesudah notif; %s)",
                 tostring(candidate.source), candidate.islandName,
-                math.sqrt(candidate.distanceSquared),
-                math.abs(candidate.record.firstSeenAt - eventDetectedAt)
+                math.abs(candidate.record.firstSeenAt - eventDetectedAt),
+                tostring(candidate.mapSource or "pemetaan terverifikasi")
             )
 
             local sameModel = selectedModel == candidate.model
@@ -2547,6 +2737,9 @@ local function GetAnomalyTearIsland(timeoutSeconds, eventContext)
             -- sedang direplikasi pada momen yang hampir bersamaan.
             if stableReads >= 2 and selectedSince
                 and (os.clock() - selectedSince) >= ANOMALY_TEAR_EVENT_SETTLE then
+                -- Kunci model untuk event ini sebelum task lain mendapat giliran.
+                -- Ini mencegah dua notifikasi concurrent memakai satu model yang sama.
+                candidate.record.reservedEventId = eventId
                 candidate.record.assignedEventId = eventId
                 print(string.format(
                     "[MBG Anomaly Tear] Event %s memilih model %s | (%.2f, %.2f, %.2f) -> %s | sumber: %s",
@@ -2578,14 +2771,41 @@ local function GetAnomalyTearIsland(timeoutSeconds, eventContext)
             stableReads = 0
             selectedSince = nil
             if visibleCount > 0 then
-                lastReason = string.format(
-                    "%d Tear aktif terlihat, tetapi tidak ada yang merupakan model baru untuk notifikasi ini",
-                    visibleCount
-                )
+                local reusedCount, noPositionCount, unstableCount = 0, 0, 0
+                for _, record in pairs(AnomalyTearRecords) do
+                    if record.active then
+                        if record.reusedKnownLocation then reusedCount += 1 end
+                        if not record.position then noPositionCount += 1 end
+                        if record.position and (record.stablePositionReads or 0) < ANOMALY_TEAR_POSITION_STABLE_READS then
+                            unstableCount += 1
+                        end
+                    end
+                end
+                if noPositionCount > 0 then
+                    lastReason = string.format(
+                        "%d model Tear terlihat, tetapi %d belum memiliki koordinat Rift yang valid",
+                        visibleCount, noPositionCount
+                    )
+                elseif reusedCount == visibleCount then
+                    lastReason = string.format(
+                        "%d model yang terlihat cocok dengan lokasi Tear lama; kemungkinan stream-in ulang",
+                        visibleCount
+                    )
+                elseif unstableCount > 0 then
+                    lastReason = string.format(
+                        "%d Tear aktif terlihat, tetapi %d koordinat belum stabil",
+                        visibleCount, unstableCount
+                    )
+                else
+                    lastReason = string.format(
+                        "%d Tear aktif terlihat, tetapi tidak ada yang dapat dipasangkan secara unik dengan notifikasi ini",
+                        visibleCount
+                    )
+                end
             else
-                lastReason = "model Tear untuk notifikasi ini belum direplikasi ke client"
+                lastReason = "model Tear untuk notifikasi ini belum terlihat/direplikasi ke client selama jendela pencarian"
             end
-            lastCandidateSummary = "Tear lama dikecualikan; menunggu instance baru yang cocok"
+            lastCandidateSummary = "Tear lama, lokasi yang pernah tercatat, dan pasangan ambigu tidak dipakai"
         end
 
         if os.clock() < deadline then
@@ -2600,7 +2820,7 @@ local function GetAnomalyTearIsland(timeoutSeconds, eventContext)
         if record.active then activeCount += 1 end
     end
     local diagnostic = string.format(
-        "Event ID: %s\nAlasan: %s\nTear aktif yang tercatat: %d\nFolder AnomalyTears: %s\nFolder AnomalyTearOpenings: %s\nObjek kandidat: %s\nKandidat: %s\nCatatan: snapshot opening tidak dipakai lintas-event karena tidak membawa ID model asal",
+        "Event ID: %s\nAlasan: %s\nTear aktif yang tercatat: %d\nFolder AnomalyTears: %s\nFolder AnomalyTearOpenings: %s\nObjek kandidat: %s\nKandidat: %s\nCatatan: identitas model dipisah per Instance; lokasi yang pernah terlihat dikecualikan. Waktu stream-in client bukan ID spawn server.",
         tostring(eventId), lastReason, activeCount, folderStatus, openingFolderStatus,
         lastObjectName or "belum dipasangkan", lastCandidateSummary
     )
