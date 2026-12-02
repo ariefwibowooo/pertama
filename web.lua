@@ -1,5 +1,5 @@
 -- ============================================================
---  MBG Server Monitor V8.1 (Event Safe + Opening Rift XYZ)  |  TIKTOK: @mainbarenggengz 
+--  MBG Server Monitor V8.3 (Multi-Tear + WorldPivot XYZ Fix)  |  TIKTOK: @mainbarenggengz 
 -- ============================================================
 
 local HttpService                = game:GetService("HttpService")
@@ -1727,50 +1727,93 @@ local function GetRiftProximityApi()
     return nil
 end
 
+local function IsValidAnomalyPosition(position)
+    return typeof(position) == "Vector3"
+        and IsFiniteCoordinate(position.X)
+        and IsFiniteCoordinate(position.Y)
+        and IsFiniteCoordinate(position.Z)
+end
+
 local function GetCanonicalRiftPosition(rift, isOpeningClone, tearModel)
-    if not rift or not rift:IsA("BasePart") then
-        return nil, "Rift tidak valid"
-    end
-
-    local okPosition, rawPosition = pcall(function()
-        return rift.CFrame.Position
-    end)
-    if not okPosition or typeof(rawPosition) ~= "Vector3"
-        or not IsFiniteCoordinate(rawPosition.X)
-        or not IsFiniteCoordinate(rawPosition.Y)
-        or not IsFiniteCoordinate(rawPosition.Z) then
-        return nil, "Rift.CFrame.Position tidak dapat dibaca"
-    end
-
-    -- Untuk Model dengan PrimaryPart = Rift, GetPivot()/WorldPivot seharusnya
-    -- berimpit dengan pivot Rift. Pakai GetPivot sebagai pembacaan utama bila
-    -- konsisten; bila ada PivotOffset non-nol, posisi PrimaryPart tetap acuan.
-    local pivotSource = "Rift.CFrame.Position"
-    if tearModel and tearModel:IsA("Model") then
-        local okModelPivot, modelPivot = pcall(function()
-            return tearModel:GetPivot()
-        end)
-        if okModelPivot and typeof(modelPivot) == "CFrame"
-            and (modelPivot.Position - rawPosition).Magnitude <= 2 then
-            rawPosition = modelPivot.Position
-            pivotSource = "Tear:GetPivot().Position / WorldPivot"
+    -- Prioritas pertama: Position milik BasePart Rift. CFrame.Position dipakai
+    -- sebagai fallback agar pembacaan tetap aman pada objek yang berubah saat stream-in.
+    local rawPosition = nil
+    local pivotSource = "Rift.Position"
+    if rift then
+        local okIsPart, isPart = pcall(function() return rift:IsA("BasePart") end)
+        if okIsPart and isPart then
+            local okPosition, position = pcall(function() return rift.Position end)
+            if okPosition and IsValidAnomalyPosition(position) then
+                rawPosition = position
+            else
+                local okCFrame, cframePosition = pcall(function() return rift.CFrame.Position end)
+                if okCFrame and IsValidAnomalyPosition(cframePosition) then
+                    rawPosition = cframePosition
+                    pivotSource = "Rift.CFrame.Position"
+                end
+            end
         end
+    end
+
+    -- Screenshot Dex menunjukkan Model Tear memiliki PrimaryPart = Rift dan
+    -- WorldPivot.Position berisi XYZ. Baca keduanya secara eksplisit; gunakan
+    -- pivot model bila berimpit dengan Rift, atau sebagai fallback saat Position
+    -- Rift belum tersedia.
+    local modelPivotPosition = nil
+    if tearModel then
+        local okModel, isModel = pcall(function() return tearModel:IsA("Model") end)
+        if okModel and isModel then
+            local okWorldPivot, worldPivot = pcall(function() return tearModel.WorldPivot end)
+            if okWorldPivot and typeof(worldPivot) == "CFrame"
+                and IsValidAnomalyPosition(worldPivot.Position) then
+                modelPivotPosition = worldPivot.Position
+                if not rawPosition or (modelPivotPosition - rawPosition).Magnitude <= 2 then
+                    rawPosition = modelPivotPosition
+                    pivotSource = "Tear.WorldPivot.Position"
+                end
+            end
+
+            if not modelPivotPosition then
+                local okGetPivot, modelPivot = pcall(function() return tearModel:GetPivot() end)
+                if okGetPivot and typeof(modelPivot) == "CFrame"
+                    and IsValidAnomalyPosition(modelPivot.Position) then
+                    modelPivotPosition = modelPivot.Position
+                    if not rawPosition or (modelPivotPosition - rawPosition).Magnitude <= 2 then
+                        rawPosition = modelPivotPosition
+                        pivotSource = "Tear:GetPivot().Position"
+                    end
+                end
+            end
+        end
+    end
+
+    if not IsValidAnomalyPosition(rawPosition) then
+        return nil, "Rift.Position, CFrame.Position, dan Model.WorldPivot.Position tidak valid"
     end
 
     -- Controller game memanggil Untrack(Rift) tanpa argumen sebelum Clone()
     -- ke AnomalyTearOpenings. Untrack mengembalikan scale ke 1 dahulu.
     if isOpeningClone then
-        return rawPosition, "AnomalyTearOpenings.Rift (sesudah Untrack)"
+        return rawPosition, "AnomalyTearOpenings.Rift (sesudah Untrack) / " .. pivotSource
     end
 
     local api = GetRiftProximityApi()
     if not api then
-        return nil, "RiftProximity.GetScale belum tersedia; posisi visual tidak dikoreksi"
+        -- WorldPivot milik Model Tear tetap dapat dibaca walau modul skala belum
+        -- tersedia. Jangan mengembalikan nil jika screenshot/property model sudah
+        -- menyediakan posisi yang valid.
+        if modelPivotPosition and IsValidAnomalyPosition(modelPivotPosition) then
+            return modelPivotPosition, "Tear.WorldPivot/GetPivot fallback (RiftProximity.GetScale tidak tersedia)"
+        end
+        return nil, "RiftProximity.GetScale belum tersedia dan Model.WorldPivot tidak tersedia"
     end
 
     local okScale, scale = pcall(function() return api.GetScale(rift) end)
     scale = okScale and tonumber(scale) or nil
     if not scale or scale <= 0 or not IsFiniteCoordinate(scale) then
+        if modelPivotPosition and IsValidAnomalyPosition(modelPivotPosition) then
+            return modelPivotPosition, "Tear.WorldPivot/GetPivot fallback (GetScale gagal)"
+        end
         return nil, "RiftProximity.GetScale gagal dibaca"
     end
 
@@ -1778,26 +1821,23 @@ local function GetCanonicalRiftPosition(rift, isOpeningClone, tearModel)
         return rawPosition, pivotSource .. " (scale 1)"
     end
 
-    -- Berdasarkan source RiftProximity.apply():
-    --   RiftPosition = Pivot + (RestPosition - Pivot) * scale
-    --   Portal.Position = PortalRestPosition * scale
-    -- Karena dua transformasi tersebut saling mengimbangi, Portal.WorldPosition
-    -- tetap berada di Pivot. Maka rumus invers berikut mengembalikan RestPosition.
-    local portal = rift:FindFirstChild("Portal")
+    -- Berdasarkan source RiftProximity.apply(): Portal.WorldPosition berada di
+    -- Pivot, sehingga rumus invers di bawah mengembalikan posisi RestPosition.
+    local portal = rift and rift:FindFirstChild("Portal")
     if portal and portal:IsA("Attachment") then
-        local okPivot, fixedPivot = pcall(function() return portal.WorldPosition end)
-        if okPivot and typeof(fixedPivot) == "Vector3"
-            and IsFiniteCoordinate(fixedPivot.X)
-            and IsFiniteCoordinate(fixedPivot.Y)
-            and IsFiniteCoordinate(fixedPivot.Z) then
+        local okPortal, fixedPivot = pcall(function() return portal.WorldPosition end)
+        if okPortal and IsValidAnomalyPosition(fixedPivot) then
             local restored = fixedPivot + (rawPosition - fixedPivot) / scale
-            return restored, string.format("%s dikoreksi dari VFX (scale %.3f)", pivotSource, scale)
+            if IsValidAnomalyPosition(restored) then
+                return restored, string.format("%s dikoreksi dari VFX (scale %.3f)", pivotSource, scale)
+            end
+        end
+        if modelPivotPosition and IsValidAnomalyPosition(modelPivotPosition) then
+            return modelPivotPosition, "Tear.WorldPivot fallback (Portal.WorldPosition tidak valid)"
         end
         return nil, "Portal.WorldPosition tidak dapat dibaca saat Rift di-scale"
     end
 
-    -- Source RiftProximity menetapkan Pivot = Rift.Position jika Portal tidak ada.
-    -- Dengan Pivot tepat di pusat Rift, skala tidak menggeser posisi pusat.
     return rawPosition, string.format("%s (scale %.3f, tanpa Portal)", pivotSource, scale)
 end
 
@@ -2247,7 +2287,18 @@ local function CacheAnomalyRift(instance, isPreexisting)
             AnomalyOpeningRecords[instance] = record
         end
 
-        local position, source = GetCanonicalRiftPosition(instance, true)
+        -- Opening Rift kadang berupa Part langsung, kadang berada di dalam Model.
+        -- Jika ada Model induk, berikan juga agar WorldPivot.Position ikut dibaca.
+        local openingModel = nil
+        local current = instance.Parent
+        while current and current ~= openingAncestor do
+            if current:IsA("Model") then
+                openingModel = current
+                break
+            end
+            current = current.Parent
+        end
+        local position, source = GetCanonicalRiftPosition(instance, true, openingModel)
         if position then
             if record.lastPositionSample
                 and (position - record.lastPositionSample).Magnitude <= ANOMALY_TEAR_POSITION_STABLE_DISTANCE then
@@ -2702,6 +2753,9 @@ local function GetAnomalyTearIsland(timeoutSeconds, eventContext)
     local previousIsland = nil
     local stableReads = 0
     local selectedSince = nil
+    -- Simpan penghitung ini di luar repeat agar tetap tersedia saat diagnostic
+    -- dibuat setelah batas waktu pencarian berakhir.
+    local openingVisibleCount = 0
 
     repeat
         -- Refresh semua model, bukan FindFirstChild("Tear") yang hanya memilih satu.
@@ -2710,7 +2764,7 @@ local function GetAnomalyTearIsland(timeoutSeconds, eventContext)
 
         local eligible = {}
         local visibleCount = 0
-        local openingVisibleCount = 0
+        openingVisibleCount = 0
         for model, record in pairs(AnomalyTearRecords) do
             UpdateAnomalyTearRecord(model, record)
             if record.active then visibleCount += 1 end
@@ -2833,14 +2887,30 @@ local function GetAnomalyTearIsland(timeoutSeconds, eventContext)
             end -- cleanup guard
         end
 
-        if #eligible == 1 then
+        if #eligible >= 1 then
+            -- Bisa ada lebih dari satu Model bernama Tear yang hidup bersamaan
+            -- karena Tear pertama belum di-claim. Pilih record yang waktu pertama
+            -- terlihat paling dekat dengan notifikasi; jika seri, dahulukan yang
+            -- lebih dulu muncul. Record lain tetap tersimpan untuk event berikutnya.
+            table.sort(eligible, function(a, b)
+                local aSeen = tonumber(a.record and a.record.firstSeenAt) or math.huge
+                local bSeen = tonumber(b.record and b.record.firstSeenAt) or math.huge
+                local aDelta = math.abs(aSeen - eventDetectedAt)
+                local bDelta = math.abs(bSeen - eventDetectedAt)
+                if math.abs(aDelta - bDelta) <= 0.001 then
+                    return aSeen < bSeen
+                end
+                return aDelta < bDelta
+            end)
+
             local candidate = eligible[1]
             local candidateInstance = candidate.model or candidate.rift
             lastObjectName = candidateInstance and candidateInstance:GetFullName() or "Opening Rift"
+            local eventDistance = math.abs((tonumber(candidate.record.firstSeenAt) or eventDetectedAt) - eventDetectedAt)
             lastCandidateSummary = string.format(
-                "%s -> %s (objek terlihat %.2f detik sebelum/sesudah notif; %s)",
+                "%s -> %s (objek terlihat %.2f detik sebelum/sesudah notif; dipilih dari %d kandidat berdasarkan waktu kemunculan; %s)",
                 tostring(candidate.source), candidate.islandName,
-                math.abs(candidate.record.firstSeenAt - eventDetectedAt),
+                eventDistance, #eligible,
                 tostring(candidate.mapSource or "pemetaan terverifikasi")
             )
 
@@ -2881,22 +2951,14 @@ local function GetAnomalyTearIsland(timeoutSeconds, eventContext)
                 ))
                 return candidate.islandName, nil, candidate.position, candidate.source
             end
-            lastReason = "satu kandidat Tear/Opening baru cocok; menunggu kestabilan dan kemungkinan kandidat kedua"
-        elseif #eligible > 1 then
-            selectedModel = nil
-            previousPosition = nil
-            previousIsland = nil
-            stableReads = 0
-            selectedSince = nil
-            local names = {}
-            for i, candidate in ipairs(eligible) do
-                if i <= 4 then
-                    local instance = candidate.model or candidate.rift
-                    table.insert(names, string.format("%s=%s", instance and instance:GetFullName() or "Opening Rift", candidate.islandName))
-                end
+            if #eligible > 1 then
+                lastReason = string.format(
+                    "ada %d kandidat Tear/Opening aktif; memilih yang waktu kemunculannya paling dekat dengan notifikasi",
+                    #eligible
+                )
+            else
+                lastReason = "satu kandidat Tear/Opening baru cocok; menunggu kestabilan posisi"
             end
-            lastReason = string.format("ada %d kandidat Tear/Opening yang sama-sama cocok; pasangan event ambigu", #eligible)
-            lastCandidateSummary = table.concat(names, " | ")
         else
             selectedModel = nil
             previousPosition = nil
