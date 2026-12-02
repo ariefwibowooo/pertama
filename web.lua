@@ -1,5 +1,5 @@
 -- ============================================================
---  MBG Server Monitor V8 (Opening Rift Event Tracking)  |  TIKTOK: @mainbarenggengz 
+--  MBG Server Monitor V8.1 (Event Safe + Opening Rift XYZ)  |  TIKTOK: @mainbarenggengz 
 -- ============================================================
 
 local HttpService                = game:GetService("HttpService")
@@ -2991,9 +2991,18 @@ local function SendEventWebhook(eventData, rawText, eventContext)
     }
 
     if eventData.isAnomalySpawn then
-        local islandName, locationDiagnostic, tearPosition, positionSource =
-            GetAnomalyTearIsland(ANOMALY_LOCATION_TIMEOUT, eventContext)
-        if tearPosition and islandName ~= "Lokasi belum terverifikasi" then
+        -- Scanner lokasi V8 berjalan terpisah dari deteksi event. Jika pembacaan
+        -- Opening Rift/XYZ mengalami error, jangan sampai webhook event ikut hilang.
+        local scanOk, islandName, locationDiagnostic, tearPosition, positionSource =
+            pcall(GetAnomalyTearIsland, ANOMALY_LOCATION_TIMEOUT, eventContext)
+        if not scanOk then
+            warn("[MBG Anomaly Tear] Scanner lokasi gagal; webhook tetap dikirim tanpa XYZ: " .. tostring(islandName))
+            islandName = "Lokasi belum terverifikasi"
+            locationDiagnostic = tostring(islandName)
+            tearPosition = nil
+            positionSource = nil
+        end
+        if typeof(tearPosition) == "Vector3" and islandName ~= "Lokasi belum terverifikasi" then
             embedDescription = "Ada Anomaly Tear baru muncul di **" .. islandName .. "**, gas cari"
         else
             embedDescription = "Ada Anomaly Tear baru muncul, tetapi lokasinya belum terverifikasi"
@@ -3001,7 +3010,11 @@ local function SendEventWebhook(eventData, rawText, eventContext)
 
         -- Tampilan sederhana: lokasi, XYZ dalam satu baris, dan server.
         -- Diagnostik serta label sumber koordinat tidak ditampilkan di Discord.
-        local xyzText = tearPosition
+        local hasValidXYZ = typeof(tearPosition) == "Vector3"
+            and IsFiniteCoordinate(tearPosition.X)
+            and IsFiniteCoordinate(tearPosition.Y)
+            and IsFiniteCoordinate(tearPosition.Z)
+        local xyzText = hasValidXYZ
             and string.format(
                 "```X: %.2f  |  Y: %.2f  |  Z: %.2f```",
                 tearPosition.X, tearPosition.Y, tearPosition.Z
@@ -3100,8 +3113,31 @@ end
 --  tidak dianggap sebagai Storm Elemental.
 -- ============================================================
 
-local _hookedLabels = {}
-local LabelEventState = {}
+-- Weak-key maps prevent old GUI instances from being retained after they are destroyed.
+local _hookedLabels = setmetatable({}, { __mode = "k" })
+local LabelEventState = setmetatable({}, { __mode = "k" })
+local _hookedVisibilityAncestors = setmetatable({}, { __mode = "k" })
+local _eventMonitorStarted = false
+
+local function IsEventTextVisible(label)
+    if not label then return false end
+    local current = label
+    while current do
+        local ok, hidden = pcall(function()
+            if current:IsA("GuiObject") then
+                return current.Visible == false
+            elseif current:IsA("ScreenGui") then
+                return current.Enabled == false
+            end
+            return false
+        end)
+        if not ok or hidden then return false end
+        local okParent, parent = pcall(function() return current.Parent end)
+        if not okParent then return false end
+        current = parent
+    end
+    return true
+end
 
 local function MatchEventText(lower, evData)
     -- Sky Winds dan Stronger Sky Winds adalah dua event berbeda.
@@ -3118,6 +3154,20 @@ local function MatchEventText(lower, evData)
             if not evData.isElemental or lower:find("elemental", 1, true) then
                 return true
             end
+        end
+    end
+
+    -- Fallback khusus Anomaly Tear untuk variasi kecil pada kalimat UI.
+    -- Harus mengandung kedua kata dan kata kerja kemunculan agar tidak menangkap
+    -- teks biasa yang sekadar membahas Anomaly Tear.
+    if evData.isAnomalySpawn then
+        local hasAnomaly = lower:find("anomaly", 1, true) ~= nil
+        local hasTear = lower:find("tear", 1, true) ~= nil
+        local hasSpawnAction = lower:find("open", 1, true)
+            or lower:find("spawn", 1, true)
+            or lower:find("appear", 1, true)
+        if hasAnomaly and hasTear and hasSpawnAction then
+            return true
         end
     end
 
@@ -3149,7 +3199,7 @@ end
 local function ProcessEventText(text, label)
     if not SCRIPT_ACTIVE then return end
     if not EVENT_NOTIF_ENABLED then return end
-    if not text or text == "" then return end
+    if type(text) ~= "string" or text == "" then return end
 
     local lower = text:lower()
     local state = LabelEventState[label]
@@ -3158,14 +3208,24 @@ local function ProcessEventText(text, label)
         LabelEventState[label] = state
     end
 
+    -- Event baru dianggap aktif ketika teksnya benar-benar terlihat di GUI.
+    -- Ini juga menangani label yang teksnya diisi lebih dulu saat masih hidden.
+    local visible = IsEventTextVisible(label)
     for _, evData in ipairs(EventHuntData) do
-        local matched = MatchEventText(lower, evData)
+        local textMatched = MatchEventText(lower, evData)
         local wasMatched = state[evData.title] or false
-        state[evData.title] = matched
+        local matched = visible and textMatched
+        -- Saat label disembunyikan, pertahankan state yang sudah aktif agar
+        -- toast yang sama tidak mengirim ulang ketika panel dibuka kembali.
+        -- Teks event yang baru muncul saat hidden tetap menunggu sampai terlihat.
+        if visible then
+            state[evData.title] = textMatched
+        elseif not wasMatched then
+            state[evData.title] = false
+        end
 
         -- Edge trigger: hanya OFF -> ON yang mengirim webhook.
         if matched and not wasMatched then
-            -- Charybdis tidak memakai cooldown; event lain tetap 3600 detik.
             local isCharybdis = evData.title:lower():find("charybdis", 1, true) ~= nil
             local now = os.time()
             local cooldownSeconds = tonumber(evData.customCooldown) or EVENT_COOLDOWN_SECONDS
@@ -3173,6 +3233,8 @@ local function ProcessEventText(text, label)
                 if not isCharybdis then
                     EventCooldown[evData.title] = now
                 end
+
+                print("[MBG Event Monitor] Terdeteksi: " .. tostring(evData.title) .. " | sumber teks: " .. text)
                 if evData.isAnomalySpawn then
                     AnomalySpawnEventSequence += 1
                     local eventContext = {
@@ -3180,37 +3242,94 @@ local function ProcessEventText(text, label)
                         detectedAt = os.clock(),
                     }
                     task.spawn(function()
-                        SendEventWebhook(evData, text, eventContext)
+                        local ok, err = pcall(SendEventWebhook, evData, text, eventContext)
+                        if not ok then
+                            warn("[MBG Anomaly Tear] Gagal membuat/mengirim webhook: " .. tostring(err))
+                        end
                     end)
                 else
-                    SendEventWebhook(evData, text)
+                    local ok, err = pcall(SendEventWebhook, evData, text)
+                    if not ok then
+                        warn("[MBG Event Monitor] Gagal mengirim event webhook: " .. tostring(err))
+                    end
                 end
             end
         end
     end
 end
 
+local function HookVisibilityAncestor(ancestor)
+    if not ancestor or _hookedVisibilityAncestors[ancestor] then return end
+    local isRelevant = false
+    local okType, result = pcall(function()
+        return ancestor:IsA("GuiObject") or ancestor:IsA("ScreenGui")
+    end)
+    isRelevant = okType and result or false
+    if not isRelevant then return end
+
+    _hookedVisibilityAncestors[ancestor] = true
+    local propertyName = "Visible"
+    if ancestor:IsA("ScreenGui") then propertyName = "Enabled" end
+    ancestor:GetPropertyChangedSignal(propertyName):Connect(function()
+        for hookedLabel in pairs(_hookedLabels) do
+            local okDesc, isDescendant = pcall(function()
+                return hookedLabel == ancestor or hookedLabel:IsDescendantOf(ancestor)
+            end)
+            if okDesc and isDescendant then
+                local okText, currentText = pcall(function() return hookedLabel.Text end)
+                if okText then ProcessEventText(currentText, hookedLabel) end
+            end
+        end
+    end)
+end
+
 local function HookLabel(label, baselineOnly)
     if _hookedLabels[label] then return end
+
+    local isTextObject = false
+    local okType, result = pcall(function()
+        return label:IsA("TextLabel") or label:IsA("TextButton") or label:IsA("TextBox")
+    end)
+    isTextObject = okType and result or false
+    if not isTextObject then return end
+
     _hookedLabels[label] = true
 
     if baselineOnly then
-        -- Saat execute, event yang sudah aktif dianggap kondisi awal.
-        -- Tidak mengirim ON webhook dan tidak membuat scheduler baru.
-        local lower = (label.Text or ""):lower()
+        -- Event yang sudah terlihat saat monitor mulai dianggap kondisi awal.
+        -- Jika teks event masih hidden, ia akan terdeteksi saat parent/label tampil.
+        local text = ""
+        pcall(function() text = label.Text or "" end)
+        local lower = tostring(text):lower()
+        local visible = IsEventTextVisible(label)
         local state = {}
         LabelEventState[label] = state
         for _, evData in ipairs(EventHuntData) do
-            state[evData.title] = MatchEventText(lower, evData)
+            state[evData.title] = visible and MatchEventText(lower, evData) or false
         end
     else
-        -- Label baru setelah monitor aktif diproses langsung, mengikuti Heaven.
-        ProcessEventText(label.Text, label)
+        local okText, text = pcall(function() return label.Text end)
+        if okText then ProcessEventText(text, label) end
     end
 
     label:GetPropertyChangedSignal("Text"):Connect(function()
-        ProcessEventText(label.Text, label)
+        local okText, text = pcall(function() return label.Text end)
+        if okText then ProcessEventText(text, label) end
     end)
+    label:GetPropertyChangedSignal("Visible"):Connect(function()
+        local okText, text = pcall(function() return label.Text end)
+        if okText then ProcessEventText(text, label) end
+    end)
+
+    -- Pantau parent GUI yang dapat menyembunyikan/menampilkan label tanpa
+    -- mengubah Text atau Visible milik label itu sendiri.
+    local ancestor = label.Parent
+    while ancestor do
+        HookVisibilityAncestor(ancestor)
+        local okParent, parent = pcall(function() return ancestor.Parent end)
+        if not okParent then break end
+        ancestor = parent
+    end
 
     label.AncestryChanged:Connect(function(_, parent)
         if not parent then
@@ -3219,25 +3338,48 @@ local function HookLabel(label, baselineOnly)
     end)
 end
 
-local function StartEventMonitor()
-    task.spawn(function()
-        local pg = Players.LocalPlayer:WaitForChild("PlayerGui", 30)
-        if not pg then return end
-
-        -- Label yang sudah ada saat execute hanya dijadikan baseline.
-        for _, v in ipairs(pg:GetDescendants()) do
-            if v:IsA("TextLabel") or v:IsA("TextButton") then
+local function HookEventContainer(container)
+    if not container then return end
+    local okDesc, descendants = pcall(function() return container:GetDescendants() end)
+    if okDesc and descendants then
+        for _, v in ipairs(descendants) do
+            if v:IsA("TextLabel") or v:IsA("TextButton") or v:IsA("TextBox") then
                 HookLabel(v, true)
             end
         end
+    end
 
-        -- Label yang muncul setelah monitor aktif langsung diproses seperti Heaven.
-        pg.DescendantAdded:Connect(function(v)
-            if v:IsA("TextLabel") or v:IsA("TextButton") then
-                task.wait(0)
-                HookLabel(v, false)
-            end
-        end)
+    container.DescendantAdded:Connect(function(v)
+        if v:IsA("TextLabel") or v:IsA("TextButton") or v:IsA("TextBox") then
+            task.wait(0)
+            HookLabel(v, false)
+        end
+    end)
+end
+
+local function StartEventMonitor()
+    if _eventMonitorStarted then return end
+    _eventMonitorStarted = true
+
+    task.spawn(function()
+        local player = Players.LocalPlayer
+        if not player then
+            warn("[MBG Event Monitor] LocalPlayer belum tersedia; monitor event UI tidak dimulai.")
+            _eventMonitorStarted = false
+            return
+        end
+
+        local pg = player:WaitForChild("PlayerGui", 30)
+        if not pg then
+            warn("[MBG Event Monitor] PlayerGui tidak ditemukan dalam 30 detik.")
+        else
+            HookEventContainer(pg)
+        end
+
+        -- Sebagian notifikasi sistem dapat dirender di CoreGui, bukan PlayerGui.
+        -- Trigger tetap harus cocok dengan EventHuntData, sehingga teks lain diabaikan.
+        HookEventContainer(CoreGui)
+        print("[MBG Event Monitor] Aktif: PlayerGui/CoreGui, TextLabel/TextButton/TextBox.")
     end)
 end
 
@@ -4386,7 +4528,7 @@ local function CreateUI()
     topBarFix.BackgroundColor3 = Color3.fromRGB(30, 30, 30); topBarFix.BorderSizePixel = 0; topBarFix.Parent = topBar
 
     local title = Instance.new("TextLabel")
-    title.Text = "🎣 Main Bareng Gengz Monitor (3 Dec 26)"; title.Size = UDim2.new(1, -80, 1, 0); title.Position = UDim2.new(0, 10, 0, 0)
+    title.Text = "🎣 Main Bareng Gengz Monitor (2 Dec 26)"; title.Size = UDim2.new(1, -80, 1, 0); title.Position = UDim2.new(0, 10, 0, 0)
     title.BackgroundTransparency = 1; title.TextColor3 = Color3.fromRGB(255, 255, 255)
     title.Font = Enum.Font.GothamBold; title.TextSize = 13; title.TextXAlignment = Enum.TextXAlignment.Left; title.Parent = topBar
 
