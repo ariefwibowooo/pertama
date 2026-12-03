@@ -123,7 +123,7 @@ local MemberList = {
     { username = "satzy307",         display = "Satzy",                id = "485434514449891328" },
     { username = "S4tzyLucu",        display = "Satzy",                id = "485434514449891328" },
     { username = "Liiya2000",        display = "UrQueen",              id = "1519718613685108806" },
-    { username = "sesreverie",       display = "LINORA",               id = "14199440946204549449" },
+    { username = "sesreverie",       display = "LINORA",               id = "1419944094620454944" },
     { username = "USERROBLOX",       display = "NAMA",                 id = "1032602143363960833" },
     { username = "USERROBLOX",       display = "NAMA",                 id = "1032602143363960833" },
 
