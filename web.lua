@@ -523,7 +523,7 @@ end
 -- ============================================================
 --  EVENT HUNT DATABASE
 --  Treasure Hunt, Crystal Event, Thunderzilla Hunt, Megalodon Hunt,
---  Dark Megalodon Hunt, dan Aurora Borealis DINONAKTIFKAN.
+--  Aurora Borealis DINONAKTIFKAN.
 --  Sekarang Storm, Blizzard, Volcano, dan Charybdis Boss yang aktif.
 --  Entry lama dibiarin ke-comment biar gampang diaktifkan lagi kalau perlu.
 -- ============================================================
