@@ -251,10 +251,12 @@ local EventImageURL = {
     ["next"]                    = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/NEXTT.png",
     ["treasure hunt"]           = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/treasure.png",
     ["Crystal"]                 = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/crystal.png",
-    ["Dark Megalodon"]          = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/14.png",
+    ["Dark Megalodon"]          = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/megah.png",
     ["Megalodon"]               = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/34.png",
     ["Thunderzilla"]            = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/38.png",
     ["Aurora"]                  = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/99.png",
+    ["Glacial Serpent"]         = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/glaci.png",
+
 }
 
 local AutoFishDB = {}
@@ -667,8 +669,7 @@ local EventHuntData = {
         emoji        = "💎",
         thumbUrl     = EventImageURL["Crystal"],
     },
-    ]]
-    --[[ dinonaktifkan -- Dark Megalodon Hunt
+Dark Megalodon Hunt
     {
         textTriggers = { "dark megalodon hunt", "dark megalodon" },
         title        = "🌑 Dark Megalodon Hunt Dimulai!",
@@ -677,7 +678,6 @@ local EventHuntData = {
         emoji        = "🌑",
         thumbUrl     = EventImageURL["Dark Megalodon"],
     },
-    ]]
     --[[ dinonaktifkan -- Megalodon Hunt
     {
         textTriggers = { "megalodon hunt" },
@@ -706,6 +706,14 @@ local EventHuntData = {
         color        = 9055202,
         emoji        = "💫",
         thumbUrl     = EventImageURL["Aurora"],
+    },
+    {
+        textTriggers = { "Glacial Serpent Hunt", "Glacial Serpent" },
+        title        = "❄️ Glacial Serpent!",
+        description  = "Siapa cepat dia dapat :p",
+        color        = 4944093,
+        emoji        = "❄️",
+        thumbUrl     = EventImageURL["Glacial Serpent"],
     },
     ]]
 }
