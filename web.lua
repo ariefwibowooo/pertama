@@ -650,6 +650,22 @@ local EventHuntData = {
         isVoyage     = true,
         isStrongerSkyWinds = true,
     },
+      {
+        textTriggers = { "Glacial Serpent Hunt", "Glacial Serpent" },
+        title        = "❄️ Glacial Serpent!",
+        description  = "Siapa cepat dia dapat :p",
+        color        = 4944093,
+        emoji        = "❄️",
+        thumbUrl     = EventImageURL["Glacial Serpent"],
+    },
+      {
+        textTriggers = { "dark megalodon hunt", "dark megalodon" },
+        title        = "🌑 Dark Megalodon Hunt Dimulai!",
+        description  = "Dark Mega guys " .. EMOJI_MEGALODON,
+        color        = 2303786,
+        emoji        = "🌑",
+        thumbUrl     = EventImageURL["Dark Megalodon"],
+    },
     --[[ dinonaktifkan -- Treasure Hunt
     {
         textTriggers = { "treasure hunt" },
@@ -668,14 +684,6 @@ local EventHuntData = {
         color        = 1146986,
         emoji        = "💎",
         thumbUrl     = EventImageURL["Crystal"],
-    },
-    {
-        textTriggers = { "dark megalodon hunt", "dark megalodon" },
-        title        = "🌑 Dark Megalodon Hunt Dimulai!",
-        description  = "Dark Mega guys " .. EMOJI_MEGALODON,
-        color        = 2303786,
-        emoji        = "🌑",
-        thumbUrl     = EventImageURL["Dark Megalodon"],
     },
     --[[ dinonaktifkan -- Megalodon Hunt
     {
@@ -707,14 +715,6 @@ local EventHuntData = {
         thumbUrl     = EventImageURL["Aurora"],
     },
     ]]
-    {
-        textTriggers = { "Glacial Serpent Hunt", "Glacial Serpent" },
-        title        = "❄️ Glacial Serpent!",
-        description  = "Siapa cepat dia dapat :p",
-        color        = 4944093,
-        emoji        = "❄️",
-        thumbUrl     = EventImageURL["Glacial Serpent"],
-    },
 }
 
 local EventCooldown = {}
