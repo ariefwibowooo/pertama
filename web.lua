@@ -706,6 +706,7 @@ local EventHuntData = {
         emoji        = "💫",
         thumbUrl     = EventImageURL["Aurora"],
     },
+    ]]
     {
         textTriggers = { "Glacial Serpent Hunt", "Glacial Serpent" },
         title        = "❄️ Glacial Serpent!",
