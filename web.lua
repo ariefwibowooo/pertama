@@ -77,7 +77,7 @@ SEP                        = EMOJI_SEPARATOR
 --  MEMBER LIST
 -- ============================================================
 
-MemberList = {
+local MemberList = {
     { username = "bowojan821",       display = "TALON",                id = "219002813806673930" },
     { username = "ariefwibowooooo",  display = "TALON",                id = "219002813806673930" },
     { username = "strawvxntae",      display = "berry",                id = {"1472281518704693349", "219002813806673930"} },
@@ -107,12 +107,11 @@ MemberList = {
     { username = "zzezestt",         display = "vessel",               id = "1111713588520956005" },
     { username = "nonnaimup",        display = "NONA",                 id = {"1377239165699231805", "1292331079734132740"} },
     { username = "awrindu",          display = "Awrinndu",             id = {"1438450607349567488", "219002813806673930"} },
-    { username = "Mie_ayam2802",     display = "Xyrooo",               id = {"1419944094620454944", "219002813806673930"} },
+    { username = "Mie_ayam2802",     display = "Xyrooo",               id = {"893896145544282164", "219002813806673930"} },
     { username = "Cherryy0_0i",      display = "viii",                 id = "1454391668793938013" },
     { username = "Rens_1395",        display = "Rens",                 id = "1465026039666184263" },
     { username = "sumeringa",        display = "sumeringa",            id = "697060056163942430" },
     { username = "NolanMcatee",      display = "NolanMKC",             id = "1554445890142478399" },
-    { username = "leonhansen_7",     display = "Nolann",               id = "1554445890142478399" },
     { username = "adultzy03",        display = "Arsya",                id = "1514162263563698226" },
     { username = "Aris_syam",        display = "ARIS",                 id = "219002813806673930" },
     { username = "yann02026",        display = "Yann",                 id = "1477349802483257404" },
@@ -123,7 +122,7 @@ MemberList = {
     { username = "canmeee7",         display = "EL",                   id = "1070290091441934416" },
     { username = "satzy307",         display = "Satzy",                id = "485434514449891328" },
     { username = "S4tzyLucu",        display = "Satzy",                id = "485434514449891328" },
-    { username = "Liiya2000",        display = "UrQueen",              id = "1419944094620454944" },
+    { username = "Liiya2000",        display = "UrQueen",              id = "1519718613685108806" },
     { username = "sesreverie",       display = "LINORA",               id = "1419944094620454944" },
     { username = "USERROBLOX",       display = "NAMA",                 id = "1032602143363960833" },
     { username = "USERROBLOX",       display = "NAMA",                 id = "1032602143363960833" },
