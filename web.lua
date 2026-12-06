@@ -657,6 +657,8 @@ local EventHuntData = {
         color        = 4944093,
         emoji        = "❄️",
         thumbUrl     = EventImageURL["Glacial Serpent"],
+        notifyIfActiveOnStart = true,
+        noCooldown   = true,
     },
       {
         textTriggers = { "dark megalodon hunt", "dark megalodon" },
@@ -665,6 +667,8 @@ local EventHuntData = {
         color        = 2303786,
         emoji        = "🌑",
         thumbUrl     = EventImageURL["Dark Megalodon"],
+        notifyIfActiveOnStart = true,
+        noCooldown   = true,
     },
     --[[ dinonaktifkan -- Treasure Hunt
     {
@@ -3188,6 +3192,8 @@ local _hookedLabels = setmetatable({}, { __mode = "k" })
 local LabelEventState = setmetatable({}, { __mode = "k" })
 local _hookedVisibilityAncestors = setmetatable({}, { __mode = "k" })
 local _eventMonitorStarted = false
+-- Mencegah webhook startup berulang dari beberapa TextLabel untuk event yang sama.
+local _startupActiveEventSent = {}
 
 local function MatchEventText(lower, evData)
     -- Sky Winds dan Stronger Sky Winds adalah dua event berbeda.
@@ -3251,12 +3257,14 @@ local function ProcessEventText(text, label)
 
         -- Edge trigger: hanya OFF -> ON yang mengirim webhook.
         if matched and not wasMatched then
-            -- Charybdis tidak memakai cooldown; event lain tetap 3600 detik.
+            -- Charybdis, Dark Megalodon, dan Glacial Serpent tidak memakai cooldown.
+            -- Kedua hunt dapat muncul kembali segera setelah ikan sebelumnya ditarik.
             local isCharybdis = evData.title:lower():find("charybdis", 1, true) ~= nil
+            local noCooldown = isCharybdis or evData.noCooldown == true
             local now = os.time()
             local cooldownSeconds = tonumber(evData.customCooldown) or EVENT_COOLDOWN_SECONDS
-            if isCharybdis or (now - (EventCooldown[evData.title] or 0)) >= cooldownSeconds then
-                if not isCharybdis then
+            if noCooldown or (now - (EventCooldown[evData.title] or 0)) >= cooldownSeconds then
+                if not noCooldown then
                     EventCooldown[evData.title] = now
                 end
                 if evData.isAnomalySpawn then
@@ -3281,13 +3289,26 @@ local function HookLabel(label, baselineOnly)
     _hookedLabels[label] = true
 
     if baselineOnly then
-        -- Saat execute, event yang sudah aktif dianggap kondisi awal.
-        -- Tidak mengirim ON webhook dan tidak membuat scheduler baru.
+        -- Event yang sudah aktif saat monitor dinyalakan dijadikan baseline.
+        -- Khusus Dark Megalodon dan Glacial Serpent, kirim satu webhook startup.
         local lower = (label.Text or ""):lower()
         local state = {}
         LabelEventState[label] = state
         for _, evData in ipairs(EventHuntData) do
-            state[evData.title] = MatchEventText(lower, evData)
+            local matched = MatchEventText(lower, evData)
+            state[evData.title] = matched
+
+            if matched
+                and evData.notifyIfActiveOnStart
+                and not _startupActiveEventSent[evData.title]
+                and SCRIPT_ACTIVE
+                and EVENT_NOTIF_ENABLED then
+                -- Tandai sebelum mengirim agar label lain tidak menggandakan webhook.
+                _startupActiveEventSent[evData.title] = true
+                task.spawn(function()
+                    SendEventWebhook(evData, label.Text or "")
+                end)
+            end
         end
     else
         -- Label baru setelah monitor aktif diproses langsung, mengikuti Heaven.
@@ -3306,6 +3327,9 @@ local function HookLabel(label, baselineOnly)
 end
 
 local function StartEventMonitor()
+    -- Reset penanda setiap kali monitor dinyalakan: maksimal satu webhook
+    -- startup untuk masing-masing event target dalam satu sesi monitor.
+    _startupActiveEventSent = {}
     task.spawn(function()
         local pg = Players.LocalPlayer:WaitForChild("PlayerGui", 30)
         if not pg then return end
@@ -4472,7 +4496,7 @@ local function CreateUI()
     topBarFix.BackgroundColor3 = Color3.fromRGB(30, 30, 30); topBarFix.BorderSizePixel = 0; topBarFix.Parent = topBar
 
     local title = Instance.new("TextLabel")
-    title.Text = "🎣 Main Bareng Gengz Monitor (6 Dec 26)"; title.Size = UDim2.new(1, -80, 1, 0); title.Position = UDim2.new(0, 10, 0, 0)
+    title.Text = "🎣 Main Bareng Gengz Monitor (2 Dec 26)"; title.Size = UDim2.new(1, -80, 1, 0); title.Position = UDim2.new(0, 10, 0, 0)
     title.BackgroundTransparency = 1; title.TextColor3 = Color3.fromRGB(255, 255, 255)
     title.Font = Enum.Font.GothamBold; title.TextSize = 13; title.TextXAlignment = Enum.TextXAlignment.Left; title.Parent = topBar
 
