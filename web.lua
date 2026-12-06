@@ -669,7 +669,6 @@ local EventHuntData = {
         emoji        = "💎",
         thumbUrl     = EventImageURL["Crystal"],
     },
-Dark Megalodon Hunt
     {
         textTriggers = { "dark megalodon hunt", "dark megalodon" },
         title        = "🌑 Dark Megalodon Hunt Dimulai!",
@@ -715,7 +714,6 @@ Dark Megalodon Hunt
         emoji        = "❄️",
         thumbUrl     = EventImageURL["Glacial Serpent"],
     },
-    ]]
 }
 
 local EventCooldown = {}
