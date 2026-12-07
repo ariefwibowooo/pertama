@@ -3323,6 +3323,9 @@ function ProcessEventText(text, label)
 
         -- Hanya transisi OFF -> ON yang boleh mengirim webhook.
         if matched and not wasMatched then
+            if evData.isAnomalySpawn then
+                PrintAnomalyTearStreamingSnapshot("spawn-notification-detected")
+            end
             DispatchMatchedEvent(evData, text)
         end
     end
@@ -4349,6 +4352,130 @@ end
 --  START MONITORING
 -- ============================================================
 
+-- ============================================================
+--  V8.6 ANOMALY TEAR: TEXT NOTIFICATION + STREAMING DIAGNOSTIC
+--  Additive patch: tidak mengubah handler event/webhook fitur lain.
+-- ============================================================
+
+AnomalyTearTextNotifConnection = nil
+AnomalyTearTextNotifStarted = false
+AnomalyTearTextNotifLastSignature = ""
+AnomalyTearTextNotifLastAt = 0
+
+function AnomalyTearSerialize(value, depth, seen)
+    depth = depth or 0
+    seen = seen or {}
+    if depth > 4 then return "<max-depth>" end
+    local kind = typeof(value)
+    if kind == "Vector3" then
+        return string.format("Vector3(%.2f, %.2f, %.2f)", value.X, value.Y, value.Z)
+    elseif kind == "CFrame" then
+        local p = value.Position
+        return string.format("CFrame(%.2f, %.2f, %.2f)", p.X, p.Y, p.Z)
+    elseif kind == "Instance" then
+        local ok, full = pcall(function() return value:GetFullName() end)
+        return "Instance(" .. (ok and full or tostring(value.Name)) .. ")"
+    elseif kind == "table" then
+        if seen[value] then return "<cycle>" end
+        seen[value] = true
+        local parts, count = {}, 0
+        for k, v in pairs(value) do
+            count += 1
+            if count > 40 then table.insert(parts, "..."); break end
+            table.insert(parts, tostring(k) .. "=" .. AnomalyTearSerialize(v, depth + 1, seen))
+        end
+        seen[value] = nil
+        return "{" .. table.concat(parts, ", ") .. "}"
+    end
+    return tostring(value)
+end
+
+function StartAnomalyTearTextNotificationMonitor()
+    if AnomalyTearTextNotifStarted then return end
+    AnomalyTearTextNotifStarted = true
+
+    task.spawn(function()
+        local packages = ReplicatedStorage:WaitForChild("Packages", 15)
+        local netModule = packages and packages:FindFirstChild("Net")
+        if not netModule or not netModule:IsA("ModuleScript") then
+            warn("[MBG][AnomalyDiag] Packages.Net tidak ditemukan; TextNotification monitor tidak aktif")
+            return
+        end
+
+        local okNet, Net = pcall(require, netModule)
+        if not okNet or type(Net) ~= "table" or type(Net.RemoteEvent) ~= "function" then
+            warn("[MBG][AnomalyDiag] Gagal mengakses Packages.Net.RemoteEvent")
+            return
+        end
+
+        local okRemote, remote = pcall(function() return Net:RemoteEvent("TextNotification") end)
+        if not okRemote or not remote then
+            warn("[MBG][AnomalyDiag] RemoteEvent TextNotification tidak tersedia")
+            return
+        end
+
+        local okConnect, connection = pcall(function()
+            return remote.OnClientEvent:Connect(function(...)
+                local args = {...}
+                local payload = AnomalyTearSerialize(args)
+                local lower = string.lower(payload)
+                if lower:find("anomaly", 1, true)
+                    or lower:find("tear", 1, true)
+                    or lower:find("rift", 1, true) then
+                    local now = os.clock()
+                    local signature = payload
+                    if signature ~= AnomalyTearTextNotifLastSignature or now - AnomalyTearTextNotifLastAt > 2 then
+                        AnomalyTearTextNotifLastSignature = signature
+                        AnomalyTearTextNotifLastAt = now
+                        warn("[MBG][AnomalyDiag][TextNotification] " .. payload)
+                    end
+                end
+            end)
+        end)
+        if okConnect then
+            AnomalyTearTextNotifConnection = connection
+            warn("[MBG][AnomalyDiag] TextNotification monitor aktif")
+        else
+            warn("[MBG][AnomalyDiag] Gagal memasang listener TextNotification: " .. tostring(connection))
+        end
+    end)
+end
+
+function PrintAnomalyTearStreamingSnapshot(reason)
+    local taggedCount = 0
+    local taggedSummary = {}
+    local okTagged, tagged = pcall(function() return CollectionService:GetTagged("AnomalyTear") end)
+    if okTagged and type(tagged) == "table" then
+        taggedCount = #tagged
+        for index, model in ipairs(tagged) do
+            if index > 8 then table.insert(taggedSummary, "..."); break end
+            local posText = "no-position"
+            pcall(function()
+                local rift = model:IsA("BasePart") and model or model:FindFirstChild("Rift", true)
+                if rift and rift:IsA("BasePart") then
+                    local p = rift.Position
+                    posText = string.format("%.1f,%.1f,%.1f", p.X, p.Y, p.Z)
+                elseif model:IsA("Model") then
+                    local p = model:GetPivot().Position
+                    posText = string.format("pivot %.1f,%.1f,%.1f", p.X, p.Y, p.Z)
+                end
+            end)
+            table.insert(taggedSummary, tostring(model.Name) .. " @ " .. posText)
+        end
+    end
+    local tears = FindAnomalyTearsFolder()
+    local openings = FindAnomalyTearOpeningsFolder()
+    local tearsCount, openingsCount = 0, 0
+    if tears then pcall(function() tearsCount = #tears:GetDescendants() end) end
+    if openings then pcall(function() openingsCount = #openings:GetDescendants() end) end
+    warn(string.format(
+        "[MBG][AnomalyDiag][Streaming] %s | StreamingEnabled=%s | tagged=%d | AnomalyTearsDesc=%d | OpeningsDesc=%d | taggedObjects=%s",
+        tostring(reason or "snapshot"), tostring(Workspace.StreamingEnabled), taggedCount,
+        tearsCount, openingsCount, table.concat(taggedSummary, " ; ")
+    ))
+end
+
+
 function StartMonitoring()
     CacheSpawnLocations() -- scan folder "!!! SPAWN LOCATIONS" sekali di awal monitoring
 
@@ -4364,6 +4491,8 @@ function StartMonitoring()
 
     HookChat()
     StartEventMonitor()
+    StartAnomalyTearTextNotificationMonitor()
+    PrintAnomalyTearStreamingSnapshot("monitor-start")
     StartElementalBalancerMonitor()
     StartAfkMonitor() -- mulai loop deteksi AFK (10 menit tanpa kenaikan Caught)
 
@@ -4524,7 +4653,7 @@ function CreateUI()
     topBarFix.BackgroundColor3 = Color3.fromRGB(30, 30, 30); topBarFix.BorderSizePixel = 0; topBarFix.Parent = topBar
 
     local title = Instance.new("TextLabel")
-    title.Text = "🎣 Main Bareng Gengz Monitor (08 Dec 26)"; title.Size = UDim2.new(1, -80, 1, 0); title.Position = UDim2.new(0, 10, 0, 0)
+    title.Text = "🎣 Main Bareng Gengz Monitor (09 Dec 26)"; title.Size = UDim2.new(1, -80, 1, 0); title.Position = UDim2.new(0, 10, 0, 0)
     title.BackgroundTransparency = 1; title.TextColor3 = Color3.fromRGB(255, 255, 255)
     title.Font = Enum.Font.GothamBold; title.TextSize = 13; title.TextXAlignment = Enum.TextXAlignment.Left; title.Parent = topBar
 
