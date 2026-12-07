@@ -127,6 +127,10 @@ local MemberList = {
     { username = "hiicyn",           display = "cyn",                  id = "429815854692040717" },
     { username = "abadinanjayaaa",   display = "cyn",                  id = "429815854692040717" },
     { username = "marinaarose",      display = "cyn",                  id = "429815854692040717" },
+    { username = "prettygirl_23173", display = "NIA",                  id = "1132125111508541493" },
+    { username = "sumimasen87",      display = "NIA",                  id = "1132125111508541493" },
+    { username = "USERROBLOX",       display = "NAMA",                 id = "1032602143363960833" },
+    { username = "USERROBLOX",       display = "NAMA",                 id = "1032602143363960833" },
     { username = "USERROBLOX",       display = "NAMA",                 id = "1032602143363960833" },
     { username = "USERROBLOX",       display = "NAMA",                 id = "1032602143363960833" },
 
