@@ -1,5 +1,5 @@
 -- ============================================================
---  MBG Server Monitor V8.3 (Multi-Tear + WorldPivot XYZ Fix)  |  TIKTOK: @mainbarenggengz 
+--  MBG Server Monitor V8.4 (Ground Anchor + Multi-Tear Position Fix)  |  TIKTOK: @mainbarenggengz 
 -- ============================================================
 
 HttpService                = game:GetService("HttpService")
@@ -133,7 +133,7 @@ local MemberList = {
     { username = "USERROBLOX",       display = "NAMA",                 id = "1032602143363960833" },
     { username = "USERROBLOX",       display = "NAMA",                 id = "1032602143363960833" },
     { username = "USERROBLOX",       display = "NAMA",                 id = "1032602143363960833" },
-
+  
 }
 
 -- ============================================================
@@ -1750,7 +1750,26 @@ function IsValidAnomalyPosition(position)
 end
 
 function GetCanonicalRiftPosition(rift, isOpeningClone, tearModel)
-    -- Prioritas pertama: Position milik BasePart Rift. CFrame.Position dipakai
+    -- Ground.WorldPosition adalah anchor posisi dunia yang dipertahankan oleh
+    -- RiftProximity.apply() ketika Rift mengecil karena jarak dari avatar.
+    -- Pada source game, attachment Ground dipindahkan dalam local space agar
+    -- WorldPosition-nya tetap berada di titik awal. Utamakan ini sebelum
+    -- membaca Position/CFrame yang dapat bergeser saat VFX di-scale.
+    if rift then
+        local okGround, groundPosition = pcall(function()
+            if not rift:IsA("BasePart") then return nil end
+            local ground = rift:FindFirstChild("Ground")
+            if ground and ground:IsA("Attachment") then
+                return ground.WorldPosition
+            end
+            return nil
+        end)
+        if okGround and IsValidAnomalyPosition(groundPosition) then
+            return groundPosition, "Rift.Ground.WorldPosition (anchor stabil RiftProximity)"
+        end
+    end
+
+    -- Prioritas berikutnya: Position milik BasePart Rift. CFrame.Position dipakai
     -- sebagai fallback agar pembacaan tetap aman pada objek yang berubah saat stream-in.
     local rawPosition = nil
     local pivotSource = "Rift.Position"
@@ -4492,7 +4511,7 @@ function CreateUI()
     topBarFix.BackgroundColor3 = Color3.fromRGB(30, 30, 30); topBarFix.BorderSizePixel = 0; topBarFix.Parent = topBar
 
     local title = Instance.new("TextLabel")
-    title.Text = "🎣 Main Bareng Gengz Monitor (10 Dec 26)"; title.Size = UDim2.new(1, -80, 1, 0); title.Position = UDim2.new(0, 10, 0, 0)
+    title.Text = "🎣 Main Bareng Gengz Monitor (07 Dec 26)"; title.Size = UDim2.new(1, -80, 1, 0); title.Position = UDim2.new(0, 10, 0, 0)
     title.BackgroundTransparency = 1; title.TextColor3 = Color3.fromRGB(255, 255, 255)
     title.Font = Enum.Font.GothamBold; title.TextSize = 13; title.TextXAlignment = Enum.TextXAlignment.Left; title.Parent = topBar
 
