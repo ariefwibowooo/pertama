@@ -2215,8 +2215,21 @@ end
 
 TrackAnomalyTearModel = function(model, preexisting)
     if not model or not model:IsA("Model") then return nil end
-    if not IsTearObjectName(model.Name)
-        or not FindAncestorNamed(model, IsAnomalyFolderName) then
+
+    -- Controller resmi game memakai Observers.observeTag("AnomalyTear", ..., { workspace }).
+    -- Artinya model bertag AnomalyTear bisa berada di mana saja di Workspace,
+    -- tidak wajib menjadi anak Workspace.AnomalyTears. Tag resmi menjadi
+    -- identitas yang lebih kuat daripada nama/folder; ini penting untuk Tear jauh
+    -- dari avatar atau yang direplikasi di container Workspace lain.
+    local isOfficialTaggedTear = false
+    local okTag, hasTag = pcall(function()
+        return CollectionService:HasTag(model, "AnomalyTear")
+    end)
+    isOfficialTaggedTear = okTag and hasTag == true
+
+    local inNamedTearFolder = FindAncestorNamed(model, IsAnomalyFolderName) ~= nil
+    if not isOfficialTaggedTear
+        and (not IsTearObjectName(model.Name) or not inNamedTearFolder) then
         return nil
     end
 
@@ -4511,7 +4524,7 @@ function CreateUI()
     topBarFix.BackgroundColor3 = Color3.fromRGB(30, 30, 30); topBarFix.BorderSizePixel = 0; topBarFix.Parent = topBar
 
     local title = Instance.new("TextLabel")
-    title.Text = "🎣 Main Bareng Gengz Monitor (07 Dec 26)"; title.Size = UDim2.new(1, -80, 1, 0); title.Position = UDim2.new(0, 10, 0, 0)
+    title.Text = "🎣 Main Bareng Gengz Monitor (08 Dec 26)"; title.Size = UDim2.new(1, -80, 1, 0); title.Position = UDim2.new(0, 10, 0, 0)
     title.BackgroundTransparency = 1; title.TextColor3 = Color3.fromRGB(255, 255, 255)
     title.Font = Enum.Font.GothamBold; title.TextSize = 13; title.TextXAlignment = Enum.TextXAlignment.Left; title.Parent = topBar
 
