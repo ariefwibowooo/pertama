@@ -1,41 +1,41 @@
 -- ============================================================
---  MBG Server Monitor V8.4 (Ground Anchor + Multi-Tear Position Fix)  |  TIKTOK: @mainbarenggengz 
+--  MBG Server Monitor - Rebuild from ACUAN LAMA  |  TIKTOK: @mainbarenggengz 
 -- ============================================================
 
-HttpService                = game:GetService("HttpService")
-Players                    = game:GetService("Players")
-TextChatService            = game:GetService("TextChatService")
-ReplicatedStorage          = game:GetService("ReplicatedStorage")
-CoreGui                    = game:GetService("CoreGui")
-TweenService               = game:GetService("TweenService")
-Workspace                  = game:GetService("Workspace")
-CollectionService          = game:GetService("CollectionService")
+local HttpService                = game:GetService("HttpService")
+local Players                    = game:GetService("Players")
+local TextChatService            = game:GetService("TextChatService")
+local ReplicatedStorage          = game:GetService("ReplicatedStorage")
+local CoreGui                    = game:GetService("CoreGui")
+local TweenService               = game:GetService("TweenService")
+local Workspace                  = game:GetService("Workspace")
 
-WEBHOOK_URL                = ""
-SERVER_NAME                = "GADISSSSS" -- Nama server cukup diubah dari sini
-WEBHOOK_STATS              = "" -- NOTE: dipertahankan sebagai fallback URL buat "Check Player On Server"
+local WEBHOOK_URL                = ""
+local SERVER_NAME                = "SERVER GADISSSSS" -- Nama server cukup diubah dari sini
+local MAIN_DATE                  = "9 Dec 26" -- Tanggal versi/judul monitor, ubah dari sini
+local WEBHOOK_STATS              = "" -- NOTE: dipertahankan sebagai fallback URL buat "Check Player On Server"
                                       -- kalau WEBHOOK_CHECKPLAYER kosong. Embed rekap otomatis "Server Stats"
                                       -- yang dulu numpang di sini SUDAH DIHAPUS sesuai request.
-WEBHOOK_FISH               = ""
-WEBHOOK_EVENT              = ""
-WEBHOOK_MUTASI             = ""
-WEBHOOK_CHECKPLAYER        = ""
-WEBHOOK_BALANCER           = ""
-WEBHOOK_AVATAR             = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/MBG.png"
-SCRIPT_ACTIVE              = false
-MONITOR_SESSION            = 0
-SCRIPT_TERMINATED          = false
-EVENT_NOTIF_ENABLED        = true -- toggle ON/OFF khusus notifikasi Event Elemental
+local WEBHOOK_FISH               = ""
+local WEBHOOK_EVENT              = ""
+local WEBHOOK_MUTASI             = ""
+local WEBHOOK_CHECKPLAYER        = ""
+local WEBHOOK_BALANCER           = ""
+local WEBHOOK_AVATAR             = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/MBG.png"
+local SCRIPT_ACTIVE              = false
+local MONITOR_SESSION            = 0
+local SCRIPT_TERMINATED          = false
+local EVENT_NOTIF_ENABLED        = true -- toggle ON/OFF khusus notifikasi Event Elemental
 
-EVENT_COOLDOWN_SECONDS = 3600
-ROLE_NELAYAN_ID            = "1476331948115755210"
+local EVENT_COOLDOWN_SECONDS = 3600
+local ROLE_NELAYAN_ID            = "1476331948115755210"
 
-BRAND_NAME                 = "MAIN BARENG GENGZZZ"
-BRAND_LINK                 = "https://www.tiktok.com/@mainbarenggengz"
-BRAND_ICON                 = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/MBGLogo.jpeg"
-BRAND_FOOTER_TEXT          = "M B G • Server Monitor"
+local BRAND_NAME                 = "MAIN BARENG GENGZZZ"
+local BRAND_LINK                 = "https://www.tiktok.com/@mainbarenggengz"
+local BRAND_ICON                 = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/MBGLogo.jpeg"
+local BRAND_FOOTER_TEXT          = "M B G • Server Monitor"
 
-TierColors = {
+local TierColors = {
     Secret                       = 1752220,
     Forgotten                    = 15263976,
     Ruby                         = 16753920,
@@ -48,29 +48,29 @@ TierColors = {
     Mitos                        = 16711680, -- merah polos buat tier Mitos (Shiny Hammerhead Shark, Cosmic Hammerhead Shark, Cosmic Blobfish)
 }
 
-EMOJI_NOTIF                = "<a:notif:1549879003442053140>"
-EMOJI_SEPARATOR            = "<a:arrow:1549879103350640650>"
-EMOJI_STARTER              = ":fishing_pole_and_fish:"
-EMOJI_FORGOTTEN            = "<a:wiu:1549881042150883459>"
-EMOJI_MUTASI               = "<a:mutasi:1549883545835536414>"
-EMOJI_RUBY                 = "<a:ruby:1549881667445981256>"
-EMOJI_LEGENDARY            = "<a:apibiru:1549882097039188168>"
-EMOJI_TREASURE             = "<a:treasure:1549882857445523618>"
-EMOJI_MEGALODON            = ":shark:" -- masih dipakai di EventHuntData yang di-comment (Dark/Megalodon Hunt), jaga-jaga buat reaktivasi
-EMOJI_THUNDER              = "<a:thunder:1549884036787470336>"
-EMOJI_CRYSTAL              = "<a:ruby:1549881667445981256>" -- NOTE: sama persis dgn EMOJI_RUBY, cek lagi apakah emoji crystal-nya beneran ini
-EMOJI_EVENTTAG             = "📢"
-EMOJI_JOIN                 = "<a:join:1549885686843187210>"
-EMOJI_LEAVE                = "<a:leave:1549885729017044992>"
-EMOJI_NOTBACK              = "<a:jam:1549886341817434254>"
-EMOJI_CHECK                = "🔍"
-EMOJI_TIKTOK               = "<:tiktok:1562108627056074812>"
-EMOJI_LOCATION             = "📍"
-EMOJI_AFK                  = "💤"
-EMOJI_BLIZZARD             = "❄️"
-EMOJI_VOLCANO              = "🌋"
-EMOJI_STORM                = "⚡"
-SEP                        = EMOJI_SEPARATOR
+local EMOJI_NOTIF                = "<a:notif:1549879003442053140>"
+local EMOJI_SEPARATOR            = "<a:arrow:1549879103350640650>"
+local EMOJI_STARTER              = ":fishing_pole_and_fish:"
+local EMOJI_FORGOTTEN            = "<a:wiu:1549881042150883459>"
+local EMOJI_MUTASI               = "<a:mutasi:1549883545835536414>"
+local EMOJI_RUBY                 = "<a:ruby:1549881667445981256>"
+local EMOJI_LEGENDARY            = "<a:apibiru:1549882097039188168>"
+local EMOJI_TREASURE             = "<a:treasure:1549882857445523618>"
+local EMOJI_MEGALODON            = ":shark:" -- masih dipakai di EventHuntData yang di-comment (Dark/Megalodon Hunt), jaga-jaga buat reaktivasi
+local EMOJI_THUNDER              = "<a:thunder:1549884036787470336>"
+local EMOJI_CRYSTAL              = "<a:ruby:1549881667445981256>" -- NOTE: sama persis dgn EMOJI_RUBY, cek lagi apakah emoji crystal-nya beneran ini
+local EMOJI_EVENTTAG             = "📢"
+local EMOJI_JOIN                 = "<a:join:1549885686843187210>"
+local EMOJI_LEAVE                = "<a:leave:1549885729017044992>"
+local EMOJI_NOTBACK              = "<a:jam:1549886341817434254>"
+local EMOJI_CHECK                = "🔍"
+local EMOJI_TIKTOK               = "<:tiktok:1562108627056074812>"
+local EMOJI_LOCATION             = "📍"
+local EMOJI_AFK                  = "💤"
+local EMOJI_BLIZZARD             = "❄️"
+local EMOJI_VOLCANO              = "🌋"
+local EMOJI_STORM                = "⚡"
+local SEP                        = EMOJI_SEPARATOR
 
 
 -- ============================================================
@@ -79,7 +79,6 @@ SEP                        = EMOJI_SEPARATOR
 
 local MemberList = {
     { username = "bowojan821",       display = "TALON",                id = "219002813806673930" },
-    { username = "ariefwibowooooo",  display = "TALON",                id = "219002813806673930" },
     { username = "strawvxntae",      display = "berry",                id = {"1472281518704693349", "219002813806673930"} },
     { username = "aangdul",          display = "Jiikakamulasatu",      id = "248297103971975169" },
     { username = "aangdulre",        display = "VermiOnie",            id = "248297103971975169" },
@@ -120,20 +119,13 @@ local MemberList = {
     { username = "Pacarparksungjin", display = "NIA",                  id = "1132125111508541493" },
     { username = "kakcyn",           display = "kakcyn",               id = "429815854692040717" },
     { username = "canmeee7",         display = "EL",                   id = "1070290091441934416" },
-    { username = "satzy307",         display = "Satzy",                id = "485434514449891328" },
-    { username = "S4tzyLucu",        display = "Satzy",                id = "485434514449891328" },
-    { username = "Liiya2000",        display = "UrQueen",              id = "1519718613685108806" },
-    { username = "sesreverie",       display = "LINORA",               id = "1419944094620454944" },
-    { username = "hiicyn",           display = "cyn",                  id = "429815854692040717" },
-    { username = "abadinanjayaaa",   display = "cyn",                  id = "429815854692040717" },
-    { username = "marinaarose",      display = "cyn",                  id = "429815854692040717" },
-    { username = "prettygirl_23173", display = "NIA",                  id = "1132125111508541493" },
-    { username = "sumimasen87",      display = "NIA",                  id = "1132125111508541493" },
+    { username = "satzy307",         display = "NAMA",                 id = "485434514449891328" },
+    { username = "S4tzyLucu",        display = "NAMA",                 id = "485434514449891328" },
     { username = "USERROBLOX",       display = "NAMA",                 id = "1032602143363960833" },
     { username = "USERROBLOX",       display = "NAMA",                 id = "1032602143363960833" },
     { username = "USERROBLOX",       display = "NAMA",                 id = "1032602143363960833" },
     { username = "USERROBLOX",       display = "NAMA",                 id = "1032602143363960833" },
-  
+
 }
 
 -- ============================================================
@@ -142,10 +134,10 @@ local MemberList = {
 --  Tidak memengaruhi username, mention, parsing, atau deteksi.
 -- ============================================================
 
-VERIFIED_DISPLAY = "Jiikakamulasatu"
-VERIFIED_EMOJI   = "<:TALON:1555710652029599894>"
+local VERIFIED_DISPLAY = "Jiikakamulasatu"
+local VERIFIED_EMOJI   = "<:TALON:1555710652029599894>"
 
-function GetVerifiedName(playerName)
+local function GetVerifiedName(playerName)
     if not playerName then
         return ""
     end
@@ -192,13 +184,13 @@ end
     "Everbloom", "Mr Money Bags", "Shellshock X", "VeloByte", "Cenobyte.EXE", "GigaByte", "Jellybeam", "Charybdis", "KOLOR TALON",
 }
 
-ForgottenList = {
+local ForgottenList = {
     "ELEMENTAL HYDRA", "OVERLORD HYDRA", "Iridesca", "Frostbite Leviathan", "Fluorivane",
     "Cerulean Dragon", "Crystalline Behemoth", "Trench Warden", "Ragnarex",
     "Astralune", "Crimson Dreadtusk", "Sea Eater", "Thunderzilla", "Everbloom", "Cenobyte.EXE",
 }
 
-MutasiFallbackList = {
+local MutasiFallbackList = {
     "Noob", "Fairy Dust", "Holographic", "Gemstone", "Fire", "Color Burn",
     "BloodMoon", "Binary", "Lightning", "Disco", "Festive", "Radioactive",
     "Moon Fragment", "Abyssal", "Cosmic", "Equinox", "Glitch", "Solar", "8-Bit", "Invasion",
@@ -215,7 +207,7 @@ MutasiFallbackList = {
 -- di depan nama spesiesnya). Sekarang FindMutasi akan MEMBUANG dulu substring nama spesies ini
 -- dari teks sebelum nyari kata mutasi, jadi sisa "STONE"/"Big" itu yang dicek ke MutasiList,
 -- bukan kata "Aurora"/"Abyssal"/"Midnight" yang nempel di nama spesiesnya sendiri.
-MutasiFalsePositiveSpecies = {
+local MutasiFalsePositiveSpecies = {
     "Abyssal Maw Angler",
     "Aurora Grouper",
     "Aurora Starfish",
@@ -225,17 +217,17 @@ MutasiFalsePositiveSpecies = {
     "Midnight Star Squid",
 }
 
-LegendaryCrystalList = {
+local LegendaryCrystalList = {
     "Blue Sea Dragon", "Star Snail", "Cute Dumbo", "Blossom Jelly", "Bioluminescent Octopus",
 }
 
-WitheringCoreList = { ["Withering Core"] = true }
-TribunalWitheringCoreList = { ["Tribunal Withering Core"] = true }
+local WitheringCoreList = { ["Withering Core"] = true }
+local TribunalWitheringCoreList = { ["Tribunal Withering Core"] = true }
 
 -- ============================================================
 --  MYTHIC TIER (embed merah, terpisah dari Secret/Ruby/Legendary)
 -- ============================================================
-MythicFishList = {
+local MythicFishList = {
     "Shiny Hammerhead Shark", "Cosmic Hammerhead Shark", "Cosmic Blobfish", "Color Burn Basalt Ghost Shark", "Color Burn Hammerhead Shark", 
     -- tinggal nambahin string baru di sini kalau nanti ada ikan mitos lain
 }
@@ -246,7 +238,7 @@ MythicFishList = {
 
 -- Hanya gambar yang memang milik webhook/event khusus yang tetap manual.
 -- Tidak ada lagi daftar URL satu per satu untuk seluruh ikan.
-EventImageURL = {
+local EventImageURL = {
     ["Stormshell Brute"]        = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/StormshellBrute.png",
     ["KOLOR TALON"]             = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/testkolor.png",
     ["Wintertusk Mammofin"]     = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/WintertuskMammofin.png",
@@ -258,18 +250,16 @@ EventImageURL = {
     ["next"]                    = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/NEXTT.png",
     ["treasure hunt"]           = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/treasure.png",
     ["Crystal"]                 = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/crystal.png",
-    ["Dark Megalodon"]          = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/megah.png",
+    ["Dark Megalodon"]          = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/14.png",
     ["Megalodon"]               = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/34.png",
     ["Thunderzilla"]            = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/38.png",
     ["Aurora"]                  = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/99.png",
-    ["Glacial Serpent"]         = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/glaci.png",
-
 }
 
-AutoFishDB = {}
-AutoFishDBLower = {}
-AutoMutationDBLower = {}
-function GetMutationChance(mutasiName)
+local AutoFishDB = {}
+local AutoFishDBLower = {}
+local AutoMutationDBLower = {}
+local function GetMutationChance(mutasiName)
     local key = string.lower(tostring(mutasiName or "")):match("^%s*(.-)%s*$") or ""
 
     -- Big/Shiny adalah atribut ikan, bukan bagian nama mutasi.
@@ -310,7 +300,7 @@ function GetMutationChance(mutasiName)
     return shown .. "%"
 end
 
-function FormatMutationLabel(mutasiName)
+local function FormatMutationLabel(mutasiName)
     if not mutasiName then return "—" end
     local chanceText = GetMutationChance(mutasiName)
     return chanceText and (mutasiName .. " (" .. chanceText .. ")") or mutasiName
@@ -319,18 +309,18 @@ end
 -- Sesuai request: dua Withering Core ini tetap manual dan tidak diklasifikasikan
 -- otomatis dari Tier game.
 
-function NormalizeName(name)
+local function NormalizeName(name)
     return string.lower(tostring(name or "")):match("^%s*(.-)%s*$") or ""
 end
 
-function IsValidDataTable(data)
+local function IsValidDataTable(data)
     return type(data) == "table"
         and type(data.Data) == "table"
         and type(data.Data.Name) == "string"
         and data.Data.Name ~= ""
 end
 
-function RegisterAutoItem(data, source)
+local function RegisterAutoItem(data, source)
     if not IsValidDataTable(data) then return end
 
     local name = tostring(data.Data.Name)
@@ -353,7 +343,7 @@ function RegisterAutoItem(data, source)
     AutoFishDB[name] = entry
 end
 
-function RegisterAutoMutation(data)
+local function RegisterAutoMutation(data)
     if not IsValidDataTable(data) then return end
     if tostring(data.Data.Type) ~= "Variant" then return end
     local name = tostring(data.Data.Name)
@@ -364,7 +354,7 @@ function RegisterAutoMutation(data)
     end
 end
 
-function ScanModuleContainer(container)
+local function ScanModuleContainer(container)
     if not container then return end
     for _, inst in ipairs(container:GetDescendants()) do
         if inst:IsA("ModuleScript") then
@@ -377,7 +367,7 @@ function ScanModuleContainer(container)
     end
 end
 
-function BuildAutoDatabase()
+local function BuildAutoDatabase()
     AutoFishDB = {}
     AutoFishDBLower = {}
     AutoMutationDBLower = {}
@@ -395,7 +385,7 @@ end
 
 pcall(BuildAutoDatabase)
 
-function GetAutoEntry(baseName)
+local function GetAutoEntry(baseName)
     if not baseName then return nil end
     return AutoFishDBLower[NormalizeName(baseName)]
 end
@@ -406,10 +396,10 @@ end
 -- Cache hasil deteksi nama ikan agar deteksi berulang tidak
 -- perlu scan list/database dari awal lagi.
 -- ============================================================
-ManualSecretByLower = {}
-ManualForgottenByLower = {}
-AutoSecretForgottenDBLower = {}
-FishDetectionCache = {}
+local ManualSecretByLower = {}
+local ManualForgottenByLower = {}
+local AutoSecretForgottenDBLower = {}
+local FishDetectionCache = {}
 
 for _, name in ipairs(SecretFishList) do
     local lower = NormalizeName(name)
@@ -429,7 +419,7 @@ for dbLower, entry in pairs(AutoFishDBLower) do
     end
 end
 
-function FormatChanceFromProbability(chance)
+local function FormatChanceFromProbability(chance)
     chance = tonumber(chance)
     if not chance or chance <= 0 then return nil end
     local oneIn = 1 / chance
@@ -443,7 +433,7 @@ function FormatChanceFromProbability(chance)
     return "1 in " .. txt .. suffix
 end
 
-function GetFishChance(baseName)
+local function GetFishChance(baseName)
     local entry = GetAutoEntry(baseName)
     if entry and entry.Chance then
         return FormatChanceFromProbability(entry.Chance) or "Unknown"
@@ -451,7 +441,7 @@ function GetFishChance(baseName)
     return "Unknown"
 end
 
-function GetAutoFishImageURL(baseName)
+local function GetAutoFishImageURL(baseName)
     local entry = GetAutoEntry(baseName)
     local icon = entry and entry.Icon
     if not icon or icon == "" then return nil end
@@ -497,30 +487,30 @@ end
 -- melalui Cloudinary, tanpa upload file foto ikan baru.
 local GetFishCompositeImageURL
 
-function GetFishImageURL(baseName)
+local function GetFishImageURL(baseName)
     return GetFishCompositeImageURL and GetFishCompositeImageURL(baseName)
         or GetAutoFishImageURL(baseName)
 end
 
-function IsManualSecret(baseName)
+local function IsManualSecret(baseName)
     return ManualSecretByLower[NormalizeName(baseName)] ~= nil
 end
 
-function IsManualForgotten(baseName)
+local function IsManualForgotten(baseName)
     return ManualForgottenByLower[NormalizeName(baseName)] == true
 end
 
 -- Auto classification hanya untuk FISH Tier 7/8.
 -- Secret Tier 6 seperti King Crab, Panther Eel, Hacker Shark tetap masuk
 -- melalui SecretFishList manual di atas.
-function IsAutoSecret(baseName)
+local function IsAutoSecret(baseName)
     local entry = GetAutoEntry(baseName)
     return entry
         and tostring(entry.Type) == "Fish"
         and tonumber(entry.Tier) == 7
 end
 
-function IsAutoForgotten(baseName)
+local function IsAutoForgotten(baseName)
     local entry = GetAutoEntry(baseName)
     return entry
         and tostring(entry.Type) == "Fish"
@@ -529,13 +519,11 @@ end
 
 -- ============================================================
 --  EVENT HUNT DATABASE
---  Treasure Hunt, Crystal Event, Thunderzilla Hunt, Megalodon Hunt,
---  Aurora Borealis DINONAKTIFKAN.
---  Sekarang Storm, Blizzard, Volcano, dan Charybdis Boss yang aktif.
---  Entry lama dibiarin ke-comment biar gampang diaktifkan lagi kalau perlu.
+--  Basis event mengikuti ACUAN LAMA; Glacial Serpent dan Dark Megalodon
+--  ditambahkan dengan tracking status aktif/berakhir dan sumber spawn.
 -- ============================================================
 
-EventHuntData = {
+local EventHuntData = {
     {
         textTriggers = {
             "a new anomaly tear has opened",
@@ -544,7 +532,7 @@ EventHuntData = {
             "anomaly tears has opened",
         },
         title          = "🌀 Anomaly Tear Terbuka!",
-        description    = "Ada Anomaly Tear baru muncul di {nama pulau}, gas cari",
+        description    = "Ada Anomaly Tear baru muncul, tetapi lokasinya cari sendiri :p",
         color          = 9055202,
         emoji          = "🌀",
         thumbUrl       = BRAND_ICON,
@@ -603,6 +591,26 @@ EventHuntData = {
         isElemental  = true,
     },
     {
+        textTriggers = { "glacial serpent hunt", "glacial serpent" },
+        title        = "❄️ Glacial Serpent!",
+        description  = "Siapa cepat dia dapat :p",
+        color        = 4944093,
+        emoji        = "❄️",
+        thumbUrl     = EventImageURL["Glacial Serpent"],
+        isPotionTracked = true,
+        potionKind   = "glacial",
+    },
+    {
+        textTriggers = { "dark megalodon hunt", "dark megalodon" },
+        title        = "🌑 Dark Megalodon Hunt Dimulai!",
+        description  = "SEMOGA MUTASI GUYSS!!!!\n\nyang udah dapat gantian yaahhhh (siap tampung sumbangan potion dari orang baekkkk 🫡🫡)",
+        color        = 2303786,
+        emoji        = "🌑",
+        thumbUrl     = EventImageURL["Dark Megalodon"],
+        isPotionTracked = true,
+        potionKind   = "darkmega",
+    },
+    {
         textTriggers = {
             "a charybdis has appeared",
             "a charybdis has appeared!",
@@ -657,22 +665,6 @@ EventHuntData = {
         isVoyage     = true,
         isStrongerSkyWinds = true,
     },
-      {
-        textTriggers = { "glacial serpent hunt", "glacial serpent" },
-        title        = "❄️ Glacial Serpent!",
-        description  = "Siapa cepat dia dapat :p",
-        color        = 4944093,
-        emoji        = "❄️",
-        thumbUrl     = EventImageURL["Glacial Serpent"],
-    },
-      {
-        textTriggers = { "dark megalodon hunt", "dark megalodon" },
-        title        = "🌑 Dark Megalodon Hunt Dimulai!",
-        description  = "Dark Mega guys " .. EMOJI_MEGALODON,
-        color        = 2303786,
-        emoji        = "🌑",
-        thumbUrl     = EventImageURL["Dark Megalodon"],
-    },
     --[[ dinonaktifkan -- Treasure Hunt
     {
         textTriggers = { "treasure hunt" },
@@ -692,6 +684,17 @@ EventHuntData = {
         emoji        = "💎",
         thumbUrl     = EventImageURL["Crystal"],
     },
+    ]]
+    --[[ dinonaktifkan -- Dark Megalodon Hunt
+    {
+        textTriggers = { "dark megalodon hunt", "dark megalodon" },
+        title        = "🌑 Dark Megalodon Hunt Dimulai!",
+        description  = "Dark Mega guys " .. EMOJI_MEGALODON,
+        color        = 2303786,
+        emoji        = "🌑",
+        thumbUrl     = EventImageURL["Dark Megalodon"],
+    },
+    ]]
     --[[ dinonaktifkan -- Megalodon Hunt
     {
         textTriggers = { "megalodon hunt" },
@@ -724,36 +727,35 @@ EventHuntData = {
     ]]
 }
 
-EventCooldown = {}
-AnomalySpawnEventSequence = 0
+local EventCooldown = {}
 
 -- ============================================================
 --  STATE / CACHE
 -- ============================================================
 
-MentionCache         = {}
-FishImageCache       = {}
-FishCompositeCache   = {} -- URL hasil gabungan watermark + foto ikan (tanpa upload foto ikan)
-AvatarCache          = {}
-LeaveTimers     = {}
-PlayerStats     = {}
-PlayerNameToId  = {}
-SpawnPointCache = {} -- {name, position} hasil scan folder "!!! SPAWN LOCATIONS"
+local MentionCache         = {}
+local FishImageCache       = {}
+local FishCompositeCache   = {} -- URL hasil gabungan watermark + foto ikan (tanpa upload foto ikan)
+local AvatarCache          = {}
+local LeaveTimers     = {}
+local PlayerStats     = {}
+local PlayerNameToId  = {}
+local SpawnPointCache = {} -- {name, position} hasil scan folder "!!! SPAWN LOCATIONS"
 
 -- ============================================================
 --  AFK / IDLE DETECTION (tidak ada kenaikan Caught selama 10 menit)
 -- ============================================================
 
-AFK_THRESHOLD_SECONDS  = 10 * 60  -- 10 menit tanpa kenaikan Caught dianggap AFK
-AFK_CHECK_INTERVAL     = 1 * 60   -- cek statistik setiap 1 menit
+local AFK_THRESHOLD_SECONDS  = 10 * 60  -- 10 menit tanpa kenaikan Caught dianggap AFK
+local AFK_CHECK_INTERVAL     = 1 * 60   -- cek statistik setiap 1 menit
 
 -- ============================================================
 --  SAVE CONFIG
 -- ============================================================
 
-CONFIG_FILE = "bloxgank_config.json"
+local CONFIG_FILE = "bloxgank_config.json"
 
-function SaveConfig(joinUrl, fishUrl, statsUrl, eventUrl, mutasiUrl, checkplayerUrl, balancerUrl)
+local function SaveConfig(joinUrl, fishUrl, statsUrl, eventUrl, mutasiUrl, checkplayerUrl, balancerUrl)
     if not writefile then return end
     pcall(function()
         writefile(CONFIG_FILE, HttpService:JSONEncode({
@@ -768,7 +770,7 @@ function SaveConfig(joinUrl, fishUrl, statsUrl, eventUrl, mutasiUrl, checkplayer
     end)
 end
 
-function LoadConfig()
+local function LoadConfig()
     if not readfile or not isfile then return nil end
     local ok, raw = pcall(function() return readfile(CONFIG_FILE) end)
     if not ok or not raw or raw == "" then return nil end
@@ -781,7 +783,7 @@ end
 --  UTILITY
 -- ============================================================
 
-function GetRequestFunc()
+local function GetRequestFunc()
     return (syn and syn.request)
         or (http and http.request)
         or http_request
@@ -789,16 +791,16 @@ function GetRequestFunc()
         or request
 end
 
-function StripTags(str)
+local function StripTags(str)
     return string.gsub(str, "<[^>]+>", "")
 end
 
-function Trim(s)
+local function Trim(s)
     return s:match("^%s*(.-)%s*$") or s
 end
 
 -- Format angka besar jadi singkatan K/M/B (mis. 4500000 -> "4.5M"), buat embed Check Player
-function FormatNumber(n)
+local function FormatNumber(n)
     n = tonumber(n)
     if not n then return "N/A" end
     local sign = n < 0 and "-" or ""
@@ -809,7 +811,7 @@ function FormatNumber(n)
     else return sign .. tostring(n) end
 end
 
-function FindPlayer(name)
+local function FindPlayer(name)
     if not name then return nil end
     name = Trim(tostring(name))
     if name == "" then return nil end
@@ -846,7 +848,7 @@ end
 --  MENTION HELPERS
 -- ============================================================
 
-function BuildMentionCache(rbxName, rbxDisplay)
+local function BuildMentionCache(rbxName, rbxDisplay)
     for _, member in ipairs(MemberList) do
         local uLower = string.lower(member.username)
         local dLower = string.lower(member.display)
@@ -858,7 +860,7 @@ function BuildMentionCache(rbxName, rbxDisplay)
     end
 end
 
-function GetMention(robloxName)
+local function GetMention(robloxName)
     if not robloxName then return "" end
 
     local lower = string.lower(robloxName)
@@ -895,7 +897,7 @@ end
 --  FISH DETECTION
 -- ============================================================
 
-function FindSecretFish(fishName)
+local function FindSecretFish(fishName)
     local lower = NormalizeName(fishName)
     if lower == "" then return nil, nil end
 
@@ -959,7 +961,7 @@ end
 -- FIX 3: FindMutasi sebelumnya gagal detect kalau nama mutasi ada di UJUNG string
 -- (contoh fish name "Dead Zombie Shark Frozen" -> "Frozen" di ujung, afterPos jadi
 -- string kosong sehingga "afterOk" dulu selalu false). Sekarang end-of-string dihitung valid juga.
-function FindMutasi(fishName)
+local function FindMutasi(fishName)
     local lower = string.lower(fishName)
 
     -- Abaikan qualifier ukuran/penampilan saat mencari mutasi.
@@ -1013,13 +1015,13 @@ function FindMutasi(fishName)
     return nil
 end
 
-function FindRuby(fishName)
+local function FindRuby(fishName)
     local lower = string.lower(fishName)
     if string.find(lower, "ruby") and string.find(lower, "gemstone") then return "Ruby" end
     return nil
 end
 
-function FindLegendaryCrystal(fishName)
+local function FindLegendaryCrystal(fishName)
     local lower = string.lower(fishName)
     if not string.find(lower, "crystalized") then return nil end
     for _, name in ipairs(LegendaryCrystalList) do
@@ -1030,7 +1032,7 @@ end
 
 -- Deteksi ikan tier Mitos (contoh: Shiny Hammerhead Shark). Dikirim ke webhook secret fish
 -- yang sama, tapi pakai warna embed merah polos (TierColors.Mitos) dan title tersendiri.
-function FindMythicFish(fishName)
+local function FindMythicFish(fishName)
     local lower = string.lower(fishName)
     for _, baseName in ipairs(MythicFishList) do
         if string.find(lower, string.lower(baseName), 1, true) then
@@ -1040,7 +1042,7 @@ function FindMythicFish(fishName)
     return nil
 end
 
-function GetFishImageId(item)
+local function GetFishImageId(item)
     for _, desc in ipairs(item:GetDescendants()) do
         local ok, val = pcall(function()
             if desc:IsA("SpecialMesh")                               then return desc.TextureId
@@ -1064,7 +1066,7 @@ end
 -- ============================================================
 
 -- Cari child dengan nama tertentu di dalam sebuah container (leaderstats, dll).
-function FindValueByName(container, names)
+local function FindValueByName(container, names)
     if not container then return nil end
     for _, n in ipairs(names) do
         local child = container:FindFirstChild(n)
@@ -1075,7 +1077,7 @@ end
 
 -- Cari ke SELURUH descendant instance (bukan cuma leaderstats) buat nama yang match,
 -- dipakai sebagai fallback kalau statnya ternyata gak ada di leaderstats.
-function FindValueRecursive(instance, names)
+local function FindValueRecursive(instance, names)
     if not instance then return nil end
     local wanted = {}
     for _, n in ipairs(names) do wanted[string.lower(n)] = true end
@@ -1091,7 +1093,7 @@ end
 -- Cari value Map/Location di dalam WORKSPACE, bukan cuma di dalam Player itu sendiri.
 -- Beberapa game nyimpen data per-player di folder terpisah di workspace
 -- (misal workspace.PlayerName.Map), bukan di leaderstats.
-function FindPlayerValueInWorkspace(player, names)
+local function FindPlayerValueInWorkspace(player, names)
     if not player then return nil end
 
     -- pola umum #1: ada folder di workspace yang namanya SAMA PERSIS kayak nama player
@@ -1134,10 +1136,10 @@ end
 --  client jadi ini reliable, beda sama data privat semacam stat.
 -- ============================================================
 
-SPAWN_FOLDER_NAME  = "!!! SPAWN LOCATIONS"
-SPAWN_MAX_DISTANCE = 400 -- studs, di atas ini dianggap "Unknown Area"
+local SPAWN_FOLDER_NAME  = "!!! SPAWN LOCATIONS"
+local SPAWN_MAX_DISTANCE = 400 -- studs, di atas ini dianggap "Unknown Area"
 
-function CacheSpawnLocations()
+local function CacheSpawnLocations()
     SpawnPointCache = {}
     local folder = Workspace:FindFirstChild(SPAWN_FOLDER_NAME)
     if not folder then
@@ -1174,7 +1176,7 @@ function CacheSpawnLocations()
 end
 
 -- Cari nama area terdekat dari posisi karakter player.
-function GetNearestSpawnArea(player)
+local function GetNearestSpawnArea(player)
     if #SpawnPointCache == 0 then return nil end
     local char = player and player.Character
     local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -1199,7 +1201,7 @@ end
 
 -- Ambil nilai Caught & Map dari leaderstats player (nama stat asli:
 -- Pemain / caught, dan lokasi disimpan di stat "Map").
-function GetPlayerStatsAndLocation(player)
+local function GetPlayerStatsAndLocation(player)
     local caught, location = "N/A", "N/A"
     if not player then return caught, location end
     local ls = player:FindFirstChild("leaderstats")
@@ -1233,7 +1235,7 @@ end
 -- NOTE: ini scanner HEURISTIK (nebak dari pola teks), karena Server Luck &
 -- End Server Luck cuma ada di GUI game (bukan value/stat). Kalau hasilnya
 -- kosong/salah, cek langsung teks GUI game-nya dan sesuaikan pattern di bawah ini.
-function ScanServerLuckInfo()
+local function ScanServerLuckInfo()
     -- Server Luck ditampilkan di GUI khusus "!!! Server Luck".
     -- Prioritas pembacaan:
     -- 1) BaseCounter pada panel Server Luck -> multiplier (contoh: x8)
@@ -1335,7 +1337,7 @@ function ScanServerLuckInfo()
     return luckValue, luckEnds
 end
 
-function BuildPlayerCheckDescription()
+local function BuildPlayerCheckDescription()
     local players = Players:GetPlayers()
     local lines = {}
 
@@ -1364,14 +1366,14 @@ end
 --  WEBHOOK SENDERS
 -- ============================================================
 
-function BrandAuthor()
+local function BrandAuthor()
     if BRAND_ICON ~= "" then
         return { name = BRAND_NAME, url = BRAND_LINK, icon_url = BRAND_ICON }
     end
     return { name = BRAND_NAME, url = BRAND_LINK }
 end
 
-function BuildEmbed(title, description, color, fields, imageUrl, thumbUrl, footerTag, author, exactFooter, hideTimestamp)
+local function BuildEmbed(title, description, color, fields, imageUrl, thumbUrl, footerTag, author, exactFooter, hideTimestamp)
     local footerText = exactFooter and (footerTag or "") or ((footerTag or BRAND_FOOTER_TEXT) .. " " .. os.date("%d/%m/%Y %H:%M:%S"))
     local embed = {
         title       = title,
@@ -1389,7 +1391,7 @@ function BuildEmbed(title, description, color, fields, imageUrl, thumbUrl, foote
     return embed
 end
 
-function PostWebhook(url, body, forceSend)
+local function PostWebhook(url, body, forceSend)
     -- Setelah hard-stop selesai, instance script lama tidak boleh mengirim webhook lagi.
     if SCRIPT_TERMINATED and not forceSend then return end
 
@@ -1438,7 +1440,7 @@ function PostWebhook(url, body, forceSend)
     end)
 end
 
-function BuildContent(mention, captionType)
+local function BuildContent(mention, captionType)
     if not mention or mention == "" then return nil end
     local m = Trim(mention)
     if captionType == "secret" or captionType == "forgotten" then return "Hari hari bersyukur " .. m
@@ -1451,12 +1453,12 @@ function BuildContent(mention, captionType)
     return m
 end
 
-function SendWebhook(title, description, color, fields, imageUrl, thumbUrl, mention, captionType)
+local function SendWebhook(title, description, color, fields, imageUrl, thumbUrl, mention, captionType)
     if not SCRIPT_ACTIVE then return end
     local f = {}
     for _, v in ipairs(fields) do table.insert(f, v) end
     PostWebhook(WEBHOOK_URL, {
-        username   = "GADISSSSS",
+        username   = SERVER_NAME,
         avatar_url = WEBHOOK_AVATAR,
         content    = BuildContent(mention, captionType),
         embeds     = { BuildEmbed(title, description, color, f, imageUrl, thumbUrl) },
@@ -1465,11 +1467,11 @@ end
 
 -- Monitoring Start/Stop memakai Webhook Stats.
 -- Kalau Webhook Stats kosong, fallback ke Webhook Join/Leave.
-function GetMonitorWebhook()
+local function GetMonitorWebhook()
     return (WEBHOOK_STATS ~= "") and WEBHOOK_STATS or WEBHOOK_URL
 end
 
-function SendMonitorStartedWebhook(allPlayers, names)
+local function SendMonitorStartedWebhook(allPlayers, names)
     local url = GetMonitorWebhook()
     if url == "" then
         warn("[M B G DEBUG] Monitor Start gagal: Webhook Stats dan Webhook Join/Leave sama-sama kosong.")
@@ -1477,7 +1479,7 @@ function SendMonitorStartedWebhook(allPlayers, names)
     end
 
     PostWebhook(url, {
-        username   = "SERVER GADISSSSS",
+        username   = "SERVER " .. SERVER_NAME,
         avatar_url = WEBHOOK_AVATAR,
         embeds     = { BuildEmbed(
             EMOJI_STARTER .. " Monitor Started",
@@ -1492,7 +1494,7 @@ function SendMonitorStartedWebhook(allPlayers, names)
     }, true)
 end
 
-function SendMonitorStoppedWebhook()
+local function SendMonitorStoppedWebhook()
     local url = GetMonitorWebhook()
     if url == "" then
         warn("[M B G DEBUG] Monitor Stop gagal: Webhook Stats dan Webhook Join/Leave sama-sama kosong.")
@@ -1500,13 +1502,13 @@ function SendMonitorStoppedWebhook()
     end
 
     PostWebhook(url, {
-        username   = "SERVER GADISSSSS",
+        username   = "SERVER " .. SERVER_NAME,
         avatar_url = WEBHOOK_AVATAR,
-        embeds     = { { title = "🔴 WEBHOOK " .. SERVER_NAME .. " off dulu, silahkan cek akun masing masing" } },
+        embeds     = { { title = "🔴 WEBHOOK SERVER " .. SERVER_NAME .. " off dulu, silahkan cek akun masing masing" } },
     }, true)
 end
 
-function SendFishWebhook(title, description, color, fields, imageUrl, thumbUrl, mention, captionType)
+local function SendFishWebhook(title, description, color, fields, imageUrl, thumbUrl, mention, captionType)
     if not SCRIPT_ACTIVE then return end
     local url = (WEBHOOK_FISH ~= "") and WEBHOOK_FISH or WEBHOOK_URL
     if url == "" then return end
@@ -1534,7 +1536,7 @@ end
 
 -- Webhook khusus mutasi list, terpisah dari webhook secret fish.
 -- Fallback: kalau WEBHOOK_MUTASI kosong -> pakai WEBHOOK_FISH -> kalau itu juga kosong pakai WEBHOOK_URL.
-function SendMutasiWebhook(title, description, color, fields, imageUrl, thumbUrl, mention, captionType)
+local function SendMutasiWebhook(title, description, color, fields, imageUrl, thumbUrl, mention, captionType)
     if not SCRIPT_ACTIVE then return end
     local url = (WEBHOOK_MUTASI ~= "") and WEBHOOK_MUTASI
         or ((WEBHOOK_FISH ~= "") and WEBHOOK_FISH or WEBHOOK_URL)
@@ -1551,7 +1553,7 @@ end
 
 -- Webhook "Check Player On Server" -- kirim daftar semua player + coin + lokasi + server luck.
 -- Fallback: kalau WEBHOOK_CHECKPLAYER kosong -> pakai WEBHOOK_STATS -> kalau itu juga kosong pakai WEBHOOK_URL.
-function SendPlayerCheckWebhook()
+local function SendPlayerCheckWebhook()
     if not SCRIPT_ACTIVE then return end
     local url = (WEBHOOK_CHECKPLAYER ~= "") and WEBHOOK_CHECKPLAYER
         or ((WEBHOOK_STATS ~= "") and WEBHOOK_STATS or WEBHOOK_URL)
@@ -1596,7 +1598,7 @@ end
 --  EVENT WEBHOOK SENDER
 -- ============================================================
 
-function ScheduleEventEndNotification(eventData, eventStartTime)
+local function ScheduleEventEndNotification(eventData, eventStartTime)
     local endTime = eventStartTime + (60 * 60)
     local nextEventTime = eventStartTime + (3 * 60 * 60)
 
@@ -1628,7 +1630,7 @@ function ScheduleEventEndNotification(eventData, eventStartTime)
     end)
 end
 
-function GetVoyageWindDescription(eventModuleName)
+local function GetVoyageWindDescription(eventModuleName)
     -- Ambil Description dari ModuleScript event yang sesuai di ReplicatedStorage.
     local eventsFolder = ReplicatedStorage:FindFirstChild("Events")
     local eventModule = eventsFolder and eventsFolder:FindFirstChild(eventModuleName)
@@ -1646,1439 +1648,9 @@ function GetVoyageWindDescription(eventModuleName)
     return nil
 end
 
--- LOCAL COORDINATE ISLAND
--- Referensi diambil dari SpawnLocation pada file Place_121864768012064_Inst_1_181472.rbxmx.
--- Beberapa pulau memiliki lebih dari satu titik spawn; semuanya dipakai sebagai referensi.
--- Data ini statis dan ringan: tidak melakukan scanning map/Workspace berulang.
-ANOMALY_ISLAND_COORDINATES = {
-    { name = "Stingray Shores", position = Vector3.new(-2131.92, 3.25, -585.08) },
-    { name = "Stingray Shores", position = Vector3.new(-2043.58, 3.25, -587.40) },
-    { name = "Underwater City", position = Vector3.new(-3183.36, -639.34, -10232.15) },
-    { name = "Sacred Temple", position = Vector3.new(1485.81, 7.38, -545.26) },
-    { name = "Elemental Island", position = Vector3.new(-664.60, 8.92, 5155.18) },
-    { name = "Volcanic Cavern", position = Vector3.new(1104.08, 85.35, -10280.93) },
-    { name = "Copper Canyon", position = Vector3.new(-4097.76, 4.23, 644.88) },
-    { name = "Kohana", position = Vector3.new(-643.82, 15.54, 627.41) },
-    { name = "Fisherman Island", position = Vector3.new(36.89, 9.38, 2810.64) },
-    { name = "Fisherman Island", position = Vector3.new(43.64, 9.38, 2813.23) },
-    { name = "Fisherman Island", position = Vector3.new(22.41, 9.38, 2813.26) },
-    { name = "Fisherman Island", position = Vector3.new(29.16, 9.38, 2810.67) },
-    { name = "Fisherman Island", position = Vector3.new(33.34, 9.28, 2816.63) },
-    { name = "Ancient Jungle", position = Vector3.new(1313.08, 7.32, -177.61) },
-    { name = "Copper Canyon Mines", position = Vector3.new(-4166.57, -553.67, 534.75) },
-    { name = "Throne Door", position = Vector3.new(-854.65, 114.47, 5722.65) },
-    { name = "Throne Room", position = Vector3.new(-1235.21, -853.95, 5502.46) },
-    { name = "Kohana Volcano", position = Vector3.new(-511.57, 17.54, 155.35) },
-    { name = "Christmas Island", position = Vector3.new(675.18, 4.58, 1569.66) },
-    { name = "Esoteric Grove", position = Vector3.new(2425.69, -1152.83, 1299.00) },
-    { name = "Highwind Isles", position = Vector3.new(469.31, 1898.20, -5666.39) },
-    { name = "Lava Basin", position = Vector3.new(1022.46, 85.33, -10243.87) },
-    { name = "Coral Reefs", position = Vector3.new(-2794.43, 8.75, 2094.07) },
-    { name = "Aquarium Lobby", position = Vector3.new(-3039.67, -624.68, -10559.68) },
-    { name = "Planetary Observatory", position = Vector3.new(385.32, 0.95, 2147.27) },
-    { name = "Crater Island", position = Vector3.new(974.13, 6.86, 4892.22) },
-    { name = "Sewers", position = Vector3.new(-1416.59, -1044.11, -10411.43) },
-    { name = "Sisyphus Statue", position = Vector3.new(-3693.86, -136.07, -1039.79) },
-    { name = "Crystalline Passage", position = Vector3.new(6150.77, -432.15, 3911.01) },
-    { name = "Cloudstone Temple", position = Vector3.new(287.66, 689.60, -5573.16) },
-    { name = "Tropical Grove", position = Vector3.new(-2038.55, 5.77, 3666.05) },
-    { name = "Gloomcap Grotto", position = Vector3.new(5827.20, -860.31, 12328.27) },
-    { name = "Pirate Cove", position = Vector3.new(3330.58, 3.72, 3540.44) },
-    { name = "Esoteric Depths", position = Vector3.new(3195.03, -1303.23, 1457.35) },
-    { name = "Mariana Trench", position = Vector3.new(-9275.94, -242.72, -85.76) },
-    { name = "Leviathan's Den", position = Vector3.new(3440.36, -287.78, 3383.97) },
-    { name = "Crystal Depths", position = Vector3.new(5751.37, -904.22, 15403.16) },
-    { name = "Ancient Ruin", position = Vector3.new(6050.19, -553.50, 4444.11) },
-    { name = "Pirate Treasure Room", position = Vector3.new(3344.25, -299.08, 3119.92) },
-    { name = "Treasure Room", position = Vector3.new(-3600.50, -267.07, -1557.50) },
-}
+-- Pembacaan lokasi Anomaly Tear sengaja dihapus dari webhook opened.
 
--- Membaca koordinat Tear dari Workspace.AnomalyTears, lalu mencocokkannya
--- dengan database koordinat pulau. Tidak menggunakan posisi avatar.
--- Pencarian awal tahan terhadap perubahan hierarki; kemunculan berikutnya dipantau via event.
-
-ANOMALY_LOCATION_TIMEOUT = 45       -- batas tunggu setelah notifikasi spawn
-ANOMALY_LOCATION_POLL_INTERVAL = 0.25
-ANOMALY_PRE_NOTIFICATION_CACHE_GRACE = 3 -- model dapat direplikasi sedikit sebelum teks UI muncul
-ANOMALY_MAX_SPAWN_ANCHOR_DISTANCE = 750 -- batas konservatif dari referensi SpawnLocation (studs)
-
-function IsFiniteCoordinate(value)
-    return type(value) == "number"
-        and value == value
-        and value ~= math.huge
-        and value ~= -math.huge
-end
-
--- RiftProximity menyimpan skala VFX pada module yang sama dengan controller game.
--- GetScale() tersedia pada source module dan dipakai untuk mengembalikan posisi
--- Rift dari posisi visual yang sudah di-scale ke posisi RestCFrame.
-RiftProximityApiCache = nil
-RiftProximityApiLastAttempt = -math.huge
-
-function GetRiftProximityApi()
-    if RiftProximityApiCache and type(RiftProximityApiCache.GetScale) == "function" then
-        return RiftProximityApiCache
-    end
-
-    -- Jangan require berulang-ulang setiap frame/poll. Coba lagi berkala bila
-    -- Controllers belum tersedia saat script pertama kali dijalankan.
-    if os.clock() - RiftProximityApiLastAttempt < 2 then
-        return nil
-    end
-    RiftProximityApiLastAttempt = os.clock()
-
-    local controllers = ReplicatedStorage:FindFirstChild("Controllers")
-    local anomalyController = controllers and controllers:FindFirstChild("AnomalyTearController")
-    local proximityModule = anomalyController and anomalyController:FindFirstChild("RiftProximity")
-    if not proximityModule or not proximityModule:IsA("ModuleScript") then
-        return nil
-    end
-
-    local ok, api = pcall(require, proximityModule)
-    if ok and type(api) == "table" and type(api.GetScale) == "function" then
-        RiftProximityApiCache = api
-        return api
-    end
-    return nil
-end
-
-function IsValidAnomalyPosition(position)
-    return typeof(position) == "Vector3"
-        and IsFiniteCoordinate(position.X)
-        and IsFiniteCoordinate(position.Y)
-        and IsFiniteCoordinate(position.Z)
-end
-
-function GetCanonicalRiftPosition(rift, isOpeningClone, tearModel)
-    -- Ground.WorldPosition adalah anchor posisi dunia yang dipertahankan oleh
-    -- RiftProximity.apply() ketika Rift mengecil karena jarak dari avatar.
-    -- Pada source game, attachment Ground dipindahkan dalam local space agar
-    -- WorldPosition-nya tetap berada di titik awal. Utamakan ini sebelum
-    -- membaca Position/CFrame yang dapat bergeser saat VFX di-scale.
-    if rift then
-        local okGround, groundPosition = pcall(function()
-            if not rift:IsA("BasePart") then return nil end
-            local ground = rift:FindFirstChild("Ground")
-            if ground and ground:IsA("Attachment") then
-                return ground.WorldPosition
-            end
-            return nil
-        end)
-        if okGround and IsValidAnomalyPosition(groundPosition) then
-            return groundPosition, "Rift.Ground.WorldPosition (anchor stabil RiftProximity)"
-        end
-    end
-
-    -- Prioritas berikutnya: Position milik BasePart Rift. CFrame.Position dipakai
-    -- sebagai fallback agar pembacaan tetap aman pada objek yang berubah saat stream-in.
-    local rawPosition = nil
-    local pivotSource = "Rift.Position"
-    if rift then
-        local okIsPart, isPart = pcall(function() return rift:IsA("BasePart") end)
-        if okIsPart and isPart then
-            local okPosition, position = pcall(function() return rift.Position end)
-            if okPosition and IsValidAnomalyPosition(position) then
-                rawPosition = position
-            else
-                local okCFrame, cframePosition = pcall(function() return rift.CFrame.Position end)
-                if okCFrame and IsValidAnomalyPosition(cframePosition) then
-                    rawPosition = cframePosition
-                    pivotSource = "Rift.CFrame.Position"
-                end
-            end
-        end
-    end
-
-    -- Screenshot Dex menunjukkan Model Tear memiliki PrimaryPart = Rift dan
-    -- WorldPivot.Position berisi XYZ. Baca keduanya secara eksplisit; gunakan
-    -- pivot model bila berimpit dengan Rift, atau sebagai fallback saat Position
-    -- Rift belum tersedia.
-    local modelPivotPosition = nil
-    if tearModel then
-        local okModel, isModel = pcall(function() return tearModel:IsA("Model") end)
-        if okModel and isModel then
-            local okWorldPivot, worldPivot = pcall(function() return tearModel.WorldPivot end)
-            if okWorldPivot and typeof(worldPivot) == "CFrame"
-                and IsValidAnomalyPosition(worldPivot.Position) then
-                modelPivotPosition = worldPivot.Position
-                if not rawPosition or (modelPivotPosition - rawPosition).Magnitude <= 2 then
-                    rawPosition = modelPivotPosition
-                    pivotSource = "Tear.WorldPivot.Position"
-                end
-            end
-
-            if not modelPivotPosition then
-                local okGetPivot, modelPivot = pcall(function() return tearModel:GetPivot() end)
-                if okGetPivot and typeof(modelPivot) == "CFrame"
-                    and IsValidAnomalyPosition(modelPivot.Position) then
-                    modelPivotPosition = modelPivot.Position
-                    if not rawPosition or (modelPivotPosition - rawPosition).Magnitude <= 2 then
-                        rawPosition = modelPivotPosition
-                        pivotSource = "Tear:GetPivot().Position"
-                    end
-                end
-            end
-        end
-    end
-
-    if not IsValidAnomalyPosition(rawPosition) then
-        return nil, "Rift.Position, CFrame.Position, dan Model.WorldPivot.Position tidak valid"
-    end
-
-    -- Controller game memanggil Untrack(Rift) tanpa argumen sebelum Clone()
-    -- ke AnomalyTearOpenings. Untrack mengembalikan scale ke 1 dahulu.
-    if isOpeningClone then
-        return rawPosition, "AnomalyTearOpenings.Rift (sesudah Untrack) / " .. pivotSource
-    end
-
-    local api = GetRiftProximityApi()
-    if not api then
-        -- WorldPivot milik Model Tear tetap dapat dibaca walau modul skala belum
-        -- tersedia. Jangan mengembalikan nil jika screenshot/property model sudah
-        -- menyediakan posisi yang valid.
-        if modelPivotPosition and IsValidAnomalyPosition(modelPivotPosition) then
-            return modelPivotPosition, "Tear.WorldPivot/GetPivot fallback (RiftProximity.GetScale tidak tersedia)"
-        end
-        return nil, "RiftProximity.GetScale belum tersedia dan Model.WorldPivot tidak tersedia"
-    end
-
-    local okScale, scale = pcall(function() return api.GetScale(rift) end)
-    scale = okScale and tonumber(scale) or nil
-    if not scale or scale <= 0 or not IsFiniteCoordinate(scale) then
-        if modelPivotPosition and IsValidAnomalyPosition(modelPivotPosition) then
-            return modelPivotPosition, "Tear.WorldPivot/GetPivot fallback (GetScale gagal)"
-        end
-        return nil, "RiftProximity.GetScale gagal dibaca"
-    end
-
-    if math.abs(scale - 1) <= 0.0001 then
-        return rawPosition, pivotSource .. " (scale 1)"
-    end
-
-    -- Berdasarkan source RiftProximity.apply(): Portal.WorldPosition berada di
-    -- Pivot, sehingga rumus invers di bawah mengembalikan posisi RestPosition.
-    local portal = rift and rift:FindFirstChild("Portal")
-    if portal and portal:IsA("Attachment") then
-        local okPortal, fixedPivot = pcall(function() return portal.WorldPosition end)
-        if okPortal and IsValidAnomalyPosition(fixedPivot) then
-            local restored = fixedPivot + (rawPosition - fixedPivot) / scale
-            if IsValidAnomalyPosition(restored) then
-                return restored, string.format("%s dikoreksi dari VFX (scale %.3f)", pivotSource, scale)
-            end
-        end
-        if modelPivotPosition and IsValidAnomalyPosition(modelPivotPosition) then
-            return modelPivotPosition, "Tear.WorldPivot fallback (Portal.WorldPosition tidak valid)"
-        end
-        return nil, "Portal.WorldPosition tidak dapat dibaca saat Rift di-scale"
-    end
-
-    return rawPosition, string.format("%s (scale %.3f, tanpa Portal)", pivotSource, scale)
-end
-
-function FindAnomalyTearsFolder()
-    -- Jalur cepat: folder langsung di Workspace.
-    local folder = Workspace:FindFirstChild("AnomalyTears")
-    if folder then return folder end
-
-    -- Fallback: folder mungkin berada di dalam container lain.
-    folder = Workspace:FindFirstChild("AnomalyTears", true)
-    if folder then return folder end
-
-    -- Fallback case-insensitive untuk variasi kapitalisasi nama folder.
-    for _, descendant in ipairs(Workspace:GetDescendants()) do
-        local name = string.lower(tostring(descendant.Name or ""))
-        if name == "anomalytears" or name == "anomaly tears" then
-            return descendant
-        end
-    end
-
-    return nil
-end
-
-function FindAnomalyTearOpeningsFolder()
-    local folder = Workspace:FindFirstChild("AnomalyTearOpenings")
-    if folder then return folder end
-
-    folder = Workspace:FindFirstChild("AnomalyTearOpenings", true)
-    if folder then return folder end
-
-    for _, descendant in ipairs(Workspace:GetDescendants()) do
-        local name = string.lower(tostring(descendant.Name or ""))
-        if name == "anomalytearopenings" or name == "anomaly tear openings" then
-            return descendant
-        end
-    end
-
-    return nil
-end
-
-function FindTearObject()
-    -- Sumber utama: model yang memang berada di folder AnomalyTears.
-    local tearsFolder = FindAnomalyTearsFolder()
-    if tearsFolder then
-        local direct = tearsFolder:FindFirstChild("Tear")
-        if direct and direct:IsA("Model") then return direct end
-
-        for _, descendant in ipairs(tearsFolder:GetDescendants()) do
-            local name = string.lower(tostring(descendant.Name or ""))
-            if (name == "tear" or name == "anomalytear" or name == "anomaly tear")
-                and descendant:IsA("Model") then
-                return descendant
-            end
-        end
-
-        for _, descendant in ipairs(tearsFolder:GetDescendants()) do
-            if descendant:IsA("BasePart") and string.lower(descendant.Name) == "rift" then
-                local ancestor = descendant.Parent
-                while ancestor and ancestor ~= tearsFolder do
-                    if ancestor:IsA("Model") then return ancestor end
-                    ancestor = ancestor.Parent
-                end
-            end
-        end
-    end
-
-    -- Fallback hanya pada tag resmi game, bukan sembarang instance bernama "Tear"
-    -- di Workspace yang berpotensi merupakan objek lain.
-    local okTagged, taggedInstances = pcall(function()
-        return CollectionService:GetTagged("AnomalyTear")
-    end)
-    if okTagged and type(taggedInstances) == "table" then
-        for _, tagged in ipairs(taggedInstances) do
-            local okValid, valid = pcall(function()
-                return tagged:IsA("Model")
-                    and tagged:IsDescendantOf(Workspace)
-                    and (not tearsFolder or tagged:IsDescendantOf(tearsFolder))
-            end)
-            if okValid and valid then return tagged end
-        end
-    end
-
-    return nil
-end
-
--- Pemantau ringan siklus hidup Anomaly Tear.
--- Jika Tear direplikasi/di-stream ke client setelah notifikasi muncul,
--- DescendantAdded akan menangkapnya tanpa memindai seluruh Workspace terus-menerus.
-AnomalyTearWatcher = {
-    tear = nil,
-    folder = nil,
-    openingFolder = nil,
-    started = false,
-    folderConnection = nil,
-    openingFolderConnection = nil,
-
-    -- Snapshot posisi disimpan walaupun Instance kemudian dihapus dari Workspace.
-    tearPosition = nil,
-    tearPositionAt = nil,
-    tearPositionSource = nil,
-    openingPosition = nil,
-    openingPositionAt = nil,
-    openingPositionSource = nil,
-
-    -- Snapshot dari tag resmi yang dipakai controller game.
-    taggedTearPosition = nil,
-    taggedTearPositionAt = nil,
-    taggedTearPositionSource = nil,
-    taggedTearModel = nil,
-    taggedConnections = {},
-    tagAddedConnection = nil,
-    tagRemovedConnection = nil,
-}
-
--- Periksa isi folder yang sudah direplikasi. Ini sengaja hanya memeriksa
--- AnomalyTears, bukan melakukan GetDescendants() ke seluruh Workspace.
-function RefreshAnomalyTearReference()
-    local folder = AnomalyTearWatcher.folder
-
-    if not folder or not folder:IsDescendantOf(Workspace) then
-        local okFolder, foundFolder = pcall(FindAnomalyTearsFolder)
-        if okFolder and foundFolder then
-            folder = foundFolder
-            AnomalyTearWatcher.folder = foundFolder
-        else
-            return nil
-        end
-    end
-
-    local ok, found = pcall(function()
-        local direct = folder:FindFirstChild("Tear")
-        if direct then return direct end
-
-        for _, child in ipairs(folder:GetChildren()) do
-            local childName = string.lower(tostring(child.Name or ""))
-            if childName == "tear" or childName == "anomalytear"
-                or childName == "anomaly tear" then
-                return child
-            end
-        end
-
-        for _, descendant in ipairs(folder:GetDescendants()) do
-            local descendantName = string.lower(tostring(descendant.Name or ""))
-            if descendantName == "tear" or descendantName == "anomalytear"
-                or descendantName == "anomaly tear" then
-                return descendant
-            end
-        end
-
-        -- Fallback: jika nama model berubah, ambil model terdekat yang
-        -- menaungi BasePart bernama Rift.
-        for _, descendant in ipairs(folder:GetDescendants()) do
-            if descendant:IsA("BasePart")
-                and string.lower(tostring(descendant.Name)) == "rift" then
-                local ancestor = descendant.Parent
-                while ancestor and ancestor ~= folder do
-                    if ancestor:IsA("Model") then
-                        return ancestor
-                    end
-                    ancestor = ancestor.Parent
-                end
-                return descendant
-            end
-        end
-
-        return nil
-    end)
-
-    if ok and found then
-        AnomalyTearWatcher.tear = found
-        return found
-    end
-
-    return nil
-end
-
-
-function BindAnomalyTearFolder(folder)
-    if not folder then return end
-    AnomalyTearWatcher.folder = folder
-
-    if AnomalyTearWatcher.folderConnection then
-        pcall(function() AnomalyTearWatcher.folderConnection:Disconnect() end)
-        AnomalyTearWatcher.folderConnection = nil
-    end
-
-    -- Tangkap anak yang direplikasi setelah folder lebih dulu terlihat.
-    AnomalyTearWatcher.folderConnection = folder.ChildAdded:Connect(function(child)
-        local model = ResolveAnomalyTearModel(child)
-        if model then TrackAnomalyTearModel(model, false) end
-        RefreshAnomalyTearReference()
-    end)
-
-    RefreshAnomalyTearReference()
-end
-
-function IsAnomalyFolderName(name)
-    name = string.lower(tostring(name or ""))
-    return name == "anomalytears" or name == "anomaly tears"
-end
-
-function IsTearObjectName(name)
-    name = string.lower(tostring(name or ""))
-    return name == "tear" or name == "anomalytear" or name == "anomaly tear"
-end
-
-function FindAncestorNamed(instance, predicate)
-    local current = instance
-    while current and current ~= Workspace do
-        local ok, matched = pcall(function()
-            return predicate(current.Name)
-        end)
-        if ok and matched then return current end
-        current = current.Parent
-    end
-    return nil
-end
-
-function IsAnomalyOpeningFolderName(name)
-    name = string.lower(tostring(name or ""))
-    return name == "anomalytearopenings" or name == "anomaly tear openings"
-end
-
--- V7: setiap Tear mempunyai record sendiri. Jangan memakai satu slot global
--- untuk beberapa model yang bisa hidup bersamaan.
-AnomalyTearRecords = {}
-KnownTearPositionHistory = {}
--- V8: Opening Rift dicatat per-Instance dan dapat menjadi sumber koordinat event.
--- Snapshot yang sudah ada sebelum watcher aktif tetap dianggap lama.
-AnomalyOpeningRecords = {}
-ANOMALY_TEAR_EVENT_PREGRACE = 6
-ANOMALY_OPENING_EVENT_PREGRACE = 12
-ANOMALY_TEAR_EVENT_SETTLE = 1.50
-ANOMALY_TEAR_POSITION_STABLE_READS = 2
-ANOMALY_TEAR_POSITION_STABLE_DISTANCE = 2.5
-ANOMALY_TEAR_KNOWN_LOCATION_DISTANCE = 8
-ANOMALY_TEAR_POSITION_MAX_AGE = 8
-ANOMALY_OPENING_POSITION_MAX_AGE = 45
-
-ResolveAnomalyTearModel = function(instance)
-    local current = instance
-    while current and current ~= Workspace do
-        if current:IsA("Model") and IsTearObjectName(current.Name)
-            and FindAncestorNamed(current, IsAnomalyFolderName) then
-            return current
-        end
-        current = current.Parent
-    end
-    return nil
-end
-
-function GetAnomalyTearRift(model)
-    if not model or not model:IsA("Model") then return nil end
-    local primary = model.PrimaryPart
-    if primary and primary:IsA("BasePart")
-        and string.lower(tostring(primary.Name or "")) == "rift" then
-        return primary
-    end
-    local rift = model:FindFirstChild("Rift", true)
-    if rift and rift:IsA("BasePart") then return rift end
-    return nil
-end
-
-function RememberKnownTearLocation(model, record, position)
-    if record.locationHistoryChecked or typeof(position) ~= "Vector3" then
-        return
-    end
-
-    for _, known in ipairs(KnownTearPositionHistory) do
-        if known.model ~= model
-            and (position - known.position).Magnitude <= ANOMALY_TEAR_KNOWN_LOCATION_DISTANCE then
-            record.locationHistoryChecked = true
-            record.reusedKnownLocation = true
-            record.reusedKnownModelName = known.modelName or "model Tear sebelumnya"
-            record.reusedKnownAt = known.observedAt
-            return
-        end
-    end
-
-    local entry = {
-        model = model,
-        modelName = model:GetFullName(),
-        position = position,
-        observedAt = os.clock(),
-    }
-    table.insert(KnownTearPositionHistory, entry)
-    record.locationHistoryChecked = true
-    record.knownLocationEntry = entry
-
-    -- Batasi memori selama sesi panjang tanpa menghapus lokasi yang baru dikenal.
-    if #KnownTearPositionHistory > 500 then
-        table.remove(KnownTearPositionHistory, 1)
-    end
-end
-
-function UpdateAnomalyTearRecord(model, record)
-    if not model or not record then return end
-    local okActive, active = pcall(function()
-        return model:IsDescendantOf(Workspace)
-    end)
-    record.active = okActive and active or false
-    if not record.active then
-        record.removedAt = record.removedAt or os.clock()
-        return
-    end
-
-    record.removedAt = nil
-    local okRift, rift = pcall(GetAnomalyTearRift, model)
-    if not okRift or not rift then
-        record.positionError = "PrimaryPart/Rift belum tersedia"
-        return
-    end
-
-    local position, source = GetCanonicalRiftPosition(rift, false, model)
-    if not position then
-        record.positionError = tostring(source or "posisi Rift belum dapat dibaca")
-        return
-    end
-
-    local now = os.clock()
-    if record.lastPositionSample
-        and (position - record.lastPositionSample).Magnitude <= ANOMALY_TEAR_POSITION_STABLE_DISTANCE then
-        record.stablePositionReads = (record.stablePositionReads or 0) + 1
-    else
-        record.stablePositionReads = 1
-        record.lastPositionSample = position
-    end
-
-    record.position = position
-    record.positionAt = now
-    record.positionSource = "Model " .. model:GetFullName() .. " > " .. tostring(source)
-    record.positionError = nil
-
-    -- Model yang memang sudah ada saat watcher mulai adalah lokasi lama,
-    -- sehingga harus masuk riwayat sebelum dipakai untuk event berikutnya.
-    if record.preexisting == true
-        or (record.stablePositionReads or 0) >= ANOMALY_TEAR_POSITION_STABLE_READS then
-        RememberKnownTearLocation(model, record, position)
-    end
-end
-
-TrackAnomalyTearModel = function(model, preexisting)
-    if not model or not model:IsA("Model") then return nil end
-
-    -- Controller resmi game memakai Observers.observeTag("AnomalyTear", ..., { workspace }).
-    -- Artinya model bertag AnomalyTear bisa berada di mana saja di Workspace,
-    -- tidak wajib menjadi anak Workspace.AnomalyTears. Tag resmi menjadi
-    -- identitas yang lebih kuat daripada nama/folder; ini penting untuk Tear jauh
-    -- dari avatar atau yang direplikasi di container Workspace lain.
-    local isOfficialTaggedTear = false
-    local okTag, hasTag = pcall(function()
-        return CollectionService:HasTag(model, "AnomalyTear")
-    end)
-    isOfficialTaggedTear = okTag and hasTag == true
-
-    local inNamedTearFolder = FindAncestorNamed(model, IsAnomalyFolderName) ~= nil
-    if not isOfficialTaggedTear
-        and (not IsTearObjectName(model.Name) or not inNamedTearFolder) then
-        return nil
-    end
-
-    local record = AnomalyTearRecords[model]
-    if not record then
-        record = {
-            model = model,
-            -- Hanya model yang pertama kali ditemukan oleh scan awal yang ditandai lama.
-            -- Jika event DescendantAdded sudah mencatat model, scan awal tidak boleh
-            -- mengubah firstSeenAt dan menghapus bukti bahwa model baru saja masuk.
-            firstSeenAt = preexisting and -math.huge or os.clock(),
-            preexisting = preexisting == true,
-            position = nil,
-            positionAt = nil,
-            positionSource = nil,
-            positionError = nil,
-            lastPositionSample = nil,
-            stablePositionReads = 0,
-            active = true,
-            removedAt = nil,
-            assignedEventId = nil,
-            reservedEventId = nil,
-            reusedKnownLocation = false,
-            locationHistoryChecked = false,
-            connections = {},
-        }
-        AnomalyTearRecords[model] = record
-
-        local okDesc, descConnection = pcall(function()
-            return model.DescendantAdded:Connect(function(descendant)
-                if descendant:IsA("BasePart")
-                    and string.lower(tostring(descendant.Name or "")) == "rift" then
-                    UpdateAnomalyTearRecord(model, record)
-                end
-            end)
-        end)
-        if okDesc and descConnection then table.insert(record.connections, descConnection) end
-
-        local okPrimary, primaryConnection = pcall(function()
-            return model:GetPropertyChangedSignal("PrimaryPart"):Connect(function()
-                UpdateAnomalyTearRecord(model, record)
-            end)
-        end)
-        if okPrimary and primaryConnection then table.insert(record.connections, primaryConnection) end
-
-        local okDestroy, destroyConnection = pcall(function()
-            return model.Destroying:Connect(function()
-                -- Snapshot sebelum instance benar-benar dilepas.
-                UpdateAnomalyTearRecord(model, record)
-                record.active = false
-                record.removedAt = os.clock()
-            end)
-        end)
-        if okDestroy and destroyConnection then table.insert(record.connections, destroyConnection) end
-    end
-
-    -- Jangan pernah mengubah record yang telah terdeteksi oleh DescendantAdded
-    -- menjadi preexisting hanya karena scan/tag listener menemukannya lagi.
-    UpdateAnomalyTearRecord(model, record)
-    return record
-end
-
-function RegisterTearModelsInFolder(folder, preexisting)
-    if not folder then return end
-    local ok, descendants = pcall(function() return folder:GetDescendants() end)
-    if not ok or not descendants then return end
-    for _, descendant in ipairs(descendants) do
-        if descendant:IsA("Model") and IsTearObjectName(descendant.Name) then
-            TrackAnomalyTearModel(descendant, preexisting)
-        elseif descendant:IsA("BasePart")
-            and string.lower(tostring(descendant.Name or "")) == "rift" then
-            local model = ResolveAnomalyTearModel(descendant)
-            if model then TrackAnomalyTearModel(model, preexisting) end
-        end
-    end
-end
-
-function CacheAnomalyRift(instance, isPreexisting)
-    if not instance or not instance:IsA("BasePart") then return end
-    if string.lower(tostring(instance.Name or "")) ~= "rift" then return end
-
-    local openingAncestor = FindAncestorNamed(instance, IsAnomalyOpeningFolderName)
-    if openingAncestor then
-        -- Jangan timpa identitas Opening lain ke satu cache global. Setiap Rift
-        -- memiliki waktu kemunculan, snapshot posisi, dan status event sendiri.
-        local record = AnomalyOpeningRecords[instance]
-        if not record then
-            record = {
-                rift = instance,
-                opening = openingAncestor,
-                firstSeenAt = isPreexisting and -math.huge or os.clock(),
-                preexisting = isPreexisting == true,
-                position = nil,
-                positionAt = nil,
-                positionSource = nil,
-                lastPositionSample = nil,
-                stablePositionReads = 0,
-                assignedEventId = nil,
-                reservedEventId = nil,
-            }
-            AnomalyOpeningRecords[instance] = record
-        end
-
-        -- Opening Rift kadang berupa Part langsung, kadang berada di dalam Model.
-        -- Jika ada Model induk, berikan juga agar WorldPivot.Position ikut dibaca.
-        local openingModel = nil
-        local current = instance.Parent
-        while current and current ~= openingAncestor do
-            if current:IsA("Model") then
-                openingModel = current
-                break
-            end
-            current = current.Parent
-        end
-        local position, source = GetCanonicalRiftPosition(instance, true, openingModel)
-        if position then
-            if record.lastPositionSample
-                and (position - record.lastPositionSample).Magnitude <= ANOMALY_TEAR_POSITION_STABLE_DISTANCE then
-                record.stablePositionReads = (record.stablePositionReads or 0) + 1
-            else
-                record.stablePositionReads = 1
-                record.lastPositionSample = position
-            end
-            record.position = position
-            record.positionAt = os.clock()
-            record.positionSource = "AnomalyTearOpenings > " .. tostring(source)
-            record.opening = openingAncestor
-
-            -- Variabel global lama dipertahankan hanya untuk kompatibilitas
-            -- diagnostik; pemilihan V8 tidak membaca cache global ini.
-            AnomalyTearWatcher.openingPosition = position
-            AnomalyTearWatcher.openingPositionAt = record.positionAt
-            AnomalyTearWatcher.openingPositionSource = record.positionSource
-        end
-        return
-    end
-
-    local tearAncestor = FindAncestorNamed(instance, IsTearObjectName)
-    local tearsFolderAncestor = FindAncestorNamed(instance, IsAnomalyFolderName)
-    if tearAncestor and tearsFolderAncestor then
-        local position, source = GetCanonicalRiftPosition(instance, false, tearAncestor)
-        if position then
-            AnomalyTearWatcher.tearPosition = position
-            AnomalyTearWatcher.tearPositionAt = os.clock()
-            AnomalyTearWatcher.tearPositionSource = "AnomalyTears.Tear > " .. tostring(source)
-        end
-    end
-end
-
-function BindAnomalyTearOpeningsFolder(folder, preexisting)
-    if not folder then return end
-    AnomalyTearWatcher.openingFolder = folder
-
-    if AnomalyTearWatcher.openingFolderConnection then
-        pcall(function() AnomalyTearWatcher.openingFolderConnection:Disconnect() end)
-        AnomalyTearWatcher.openingFolderConnection = nil
-    end
-
-    -- Opening dapat berisi Part Rift langsung; tangkap juga jika Rift baru masuk belakangan.
-    AnomalyTearWatcher.openingFolderConnection = folder.DescendantAdded:Connect(function(instance)
-        CacheAnomalyRift(instance, false)
-    end)
-
-    -- Catat snapshot awal sebagai preexisting. Posisi ini tidak boleh dipakai
-    -- untuk event baru karena bisa berasal dari event/claim sebelumnya.
-    local okDesc, descendants = pcall(function() return folder:GetDescendants() end)
-    if okDesc and descendants then
-        for _, descendant in ipairs(descendants) do
-            CacheAnomalyRift(descendant, preexisting == true)
-        end
-    end
-end
-
-function CaptureTaggedAnomalyTear(model)
-    if not model or not model:IsA("Model") then return nil end
-
-    local okHasTag, hasTag = pcall(function()
-        return CollectionService:HasTag(model, "AnomalyTear")
-    end)
-    if not okHasTag or not hasTag then return nil end
-
-    local part = nil
-    local okPart, result = pcall(function()
-        local primary = model.PrimaryPart
-        if primary and primary:IsA("BasePart") then
-            return primary
-        end
-
-        local rift = model:FindFirstChild("Rift", true)
-        if rift and rift:IsA("BasePart") then
-            return rift
-        end
-
-        return nil
-    end)
-    if okPart then part = result end
-    if not part then return nil end
-
-    if string.lower(tostring(part.Name or "")) ~= "rift" then
-        local rift = model:FindFirstChild("Rift", true)
-        if not (rift and rift:IsA("BasePart")) then return nil end
-        part = rift
-    end
-
-    local position, source = GetCanonicalRiftPosition(part, false, model)
-    if not position then return nil end
-
-    AnomalyTearWatcher.taggedTearModel = model
-    AnomalyTearWatcher.tear = model
-    AnomalyTearWatcher.taggedTearPosition = position
-    AnomalyTearWatcher.taggedTearPositionAt = os.clock()
-    AnomalyTearWatcher.taggedTearPositionSource =
-        "CollectionService tag AnomalyTear > " .. tostring(source)
-
-    return position
-end
-
-function DisconnectTaggedTearConnections(model)
-    local connections = AnomalyTearWatcher.taggedConnections[model]
-    if connections then
-        for _, connection in ipairs(connections) do
-            pcall(function() connection:Disconnect() end)
-        end
-        AnomalyTearWatcher.taggedConnections[model] = nil
-    end
-end
-
-function WatchTaggedAnomalyTear(model, isPreexisting)
-    if not model or not model:IsA("Model") then return end
-    local okWorkspace, inWorkspace = pcall(function() return model:IsDescendantOf(Workspace) end)
-    if not okWorkspace or not inWorkspace then return end
-
-    TrackAnomalyTearModel(model, isPreexisting == true)
-    DisconnectTaggedTearConnections(model)
-
-    local connections = {}
-    AnomalyTearWatcher.taggedConnections[model] = connections
-
-    -- Capture immediately, then react to late PrimaryPart/descendant replication.
-    CaptureTaggedAnomalyTear(model)
-
-    local okDesc, descConnection = pcall(function()
-        return model.DescendantAdded:Connect(function()
-            CaptureTaggedAnomalyTear(model)
-        end)
-    end)
-    if okDesc and descConnection then
-        table.insert(connections, descConnection)
-    end
-
-    local okPrimary, primaryConnection = pcall(function()
-        return model:GetPropertyChangedSignal("PrimaryPart"):Connect(function()
-            CaptureTaggedAnomalyTear(model)
-        end)
-    end)
-    if okPrimary and primaryConnection then
-        table.insert(connections, primaryConnection)
-    end
-end
-
-function StartTaggedAnomalyTearMonitoring()
-    if AnomalyTearWatcher.tagAddedConnection then return end
-
-    local okAdded, addedSignal = pcall(function()
-        return CollectionService:GetInstanceAddedSignal("AnomalyTear")
-    end)
-    if okAdded and addedSignal then
-        AnomalyTearWatcher.tagAddedConnection = addedSignal:Connect(function(model) WatchTaggedAnomalyTear(model, false) end)
-    end
-
-    local okRemoved, removedSignal = pcall(function()
-        return CollectionService:GetInstanceRemovedSignal("AnomalyTear")
-    end)
-    if okRemoved and removedSignal then
-        AnomalyTearWatcher.tagRemovedConnection = removedSignal:Connect(function(model)
-            DisconnectTaggedTearConnections(model)
-
-            -- Keep the last position in cache even after the model/tag disappears.
-            if AnomalyTearWatcher.tear == model then
-                AnomalyTearWatcher.tear = nil
-            end
-            if AnomalyTearWatcher.taggedTearModel == model then
-                AnomalyTearWatcher.taggedTearModel = nil
-            end
-        end)
-    end
-
-    -- Include tagged models that were already replicated before this script started.
-    local okExisting, existing = pcall(function()
-        return CollectionService:GetTagged("AnomalyTear")
-    end)
-    if okExisting and type(existing) == "table" then
-        for _, model in ipairs(existing) do
-            WatchTaggedAnomalyTear(model, true)
-        end
-    end
-end
-
-function StartAnomalyTearWatcher()
-    if AnomalyTearWatcher.started then return end
-    AnomalyTearWatcher.started = true
-
-    -- Match the same tag used by ReplicatedStorage.Controllers.AnomalyTearController.
-    StartTaggedAnomalyTearMonitoring()
-
-    -- Simpan folder yang sudah ada, jika tersedia.
-    local okFolder, folder = pcall(FindAnomalyTearsFolder)
-    if okFolder and folder then
-        BindAnomalyTearFolder(folder)
-        local okDesc, descendants = pcall(function() return folder:GetDescendants() end)
-        if okDesc and descendants then
-            RegisterTearModelsInFolder(folder, true)
-            for _, descendant in ipairs(descendants) do
-                CacheAnomalyRift(descendant)
-            end
-        end
-    end
-
-    local okOpening, openingFolder = pcall(FindAnomalyTearOpeningsFolder)
-    if okOpening and openingFolder then
-        BindAnomalyTearOpeningsFolder(openingFolder, true)
-    end
-
-    Workspace.DescendantAdded:Connect(function(instance)
-        local name = string.lower(tostring(instance.Name or ""))
-
-        if IsAnomalyFolderName(name) then
-            BindAnomalyTearFolder(instance)
-            return
-        end
-
-        if IsAnomalyOpeningFolderName(name) then
-            BindAnomalyTearOpeningsFolder(instance, false)
-            return
-        end
-
-        if name == "rift" then
-            CacheAnomalyRift(instance, false)
-        end
-
-        if IsTearObjectName(name) then
-            -- Simpan identitas setiap model; jangan menganggap hanya ada satu Tear.
-            local folderAncestor = FindAncestorNamed(instance, IsAnomalyFolderName)
-            if folderAncestor and instance:IsA("Model") then
-                TrackAnomalyTearModel(instance, false)
-                AnomalyTearWatcher.folder = folderAncestor
-                AnomalyTearWatcher.tear = instance -- hanya untuk diagnostik lama
-            end
-            return
-        end
-
-        if name == "rift" then
-            -- Jika Rift masuk belakangan, ikat ke Model Tear induknya.
-            local tearAncestor = ResolveAnomalyTearModel(instance)
-            local folderAncestor = FindAncestorNamed(instance, IsAnomalyFolderName)
-            if tearAncestor and folderAncestor then
-                TrackAnomalyTearModel(tearAncestor, false)
-                AnomalyTearWatcher.folder = folderAncestor
-                AnomalyTearWatcher.tear = tearAncestor -- hanya untuk diagnostik lama
-            end
-        end
-    end)
-
-    Workspace.DescendantRemoving:Connect(function(instance)
-        local removedModel = nil
-        if instance:IsA("Model") and IsTearObjectName(instance.Name)
-            and FindAncestorNamed(instance, IsAnomalyFolderName) then
-            removedModel = instance
-        else
-            removedModel = ResolveAnomalyTearModel(instance)
-        end
-        if removedModel then
-            local record = AnomalyTearRecords[removedModel]
-            if record and (removedModel == instance or not removedModel:IsDescendantOf(Workspace)) then
-                -- Ambil posisi terakhir selagi model masih bisa dibaca, lalu tandai nonaktif.
-                UpdateAnomalyTearRecord(removedModel, record)
-                record.active = false
-                record.removedAt = record.removedAt or os.clock()
-            end
-        end
-
-        local watched = AnomalyTearWatcher.tear
-        if watched then
-            local okRemoved, isRemoved = pcall(function()
-                return watched == instance or watched:IsDescendantOf(instance)
-            end)
-            if okRemoved and isRemoved then
-                AnomalyTearWatcher.tear = nil
-            end
-        end
-
-        local watchedFolder = AnomalyTearWatcher.folder
-        if watchedFolder then
-            local okRemoved, isRemoved = pcall(function()
-                return watchedFolder == instance or watchedFolder:IsDescendantOf(instance)
-            end)
-            if okRemoved and isRemoved then
-                AnomalyTearWatcher.folder = nil
-                AnomalyTearWatcher.tear = nil
-                if AnomalyTearWatcher.folderConnection then
-                    pcall(function() AnomalyTearWatcher.folderConnection:Disconnect() end)
-                    AnomalyTearWatcher.folderConnection = nil
-                end
-            end
-        end
-
-        local watchedOpeningFolder = AnomalyTearWatcher.openingFolder
-        if watchedOpeningFolder then
-            local okRemoved, isRemoved = pcall(function()
-                return watchedOpeningFolder == instance or watchedOpeningFolder:IsDescendantOf(instance)
-            end)
-            if okRemoved and isRemoved then
-                AnomalyTearWatcher.openingFolder = nil
-                if AnomalyTearWatcher.openingFolderConnection then
-                    pcall(function() AnomalyTearWatcher.openingFolderConnection:Disconnect() end)
-                    AnomalyTearWatcher.openingFolderConnection = nil
-                end
-                -- Jangan hapus openingPosition di sini: Instance bisa hilang
-                -- setelah koordinatnya berhasil ditangkap.
-            end
-        end
-    end)
-end
-
--- Pasang listener sejak script diinisialisasi agar opening singkat tidak terlewat
--- sebelum notifikasi spawn diproses. StartAnomalyTearWatcher tetap idempotent.
-pcall(StartAnomalyTearWatcher)
-
-function GetTearPositionCandidates(tear)
-    local candidates = {}
-    if typeof(tear) ~= "Instance" then return candidates end
-
-    local rift = nil
-    if tear:IsA("BasePart") then
-        if string.lower(tostring(tear.Name or "")) == "rift" then
-            rift = tear
-        end
-    elseif tear:IsA("Model") then
-        local primary = tear.PrimaryPart
-        if primary and primary:IsA("BasePart")
-            and string.lower(tostring(primary.Name or "")) == "rift" then
-            rift = primary
-        else
-            local found = tear:FindFirstChild("Rift", true)
-            if found and found:IsA("BasePart") then rift = found end
-        end
-    end
-
-    if not rift then return candidates end
-
-    local position, source = GetCanonicalRiftPosition(rift, false, tear:IsA("Model") and tear or nil)
-    if position then
-        table.insert(candidates, { position = position, source = source })
-    end
-    return candidates
-end
-
-IslandDisplayAliases = {
-    ["Pirate's Cove"] = "Pirate Cove",
-}
-
-function GetIslandFromWorkspaceBounds(position)
-    local islandsFolder = Workspace:FindFirstChild("Islands")
-    if not islandsFolder then return nil, nil, "Workspace.Islands tidak tersedia" end
-
-    local matches = {}
-    for _, islandModel in ipairs(islandsFolder:GetChildren()) do
-        if islandModel:IsA("Model") then
-            local okBounds, boxCFrame, boxSize = pcall(function()
-                return islandModel:GetBoundingBox()
-            end)
-            if okBounds and typeof(boxCFrame) == "CFrame" and typeof(boxSize) == "Vector3"
-                and boxSize.X > 1 and boxSize.Y > 1 and boxSize.Z > 1 then
-                local localPosition = boxCFrame:PointToObjectSpace(position)
-                local marginX, marginZ = 45, 45
-                local marginY = math.max(180, math.min(450, boxSize.Y * 0.12))
-                if math.abs(localPosition.X) <= boxSize.X / 2 + marginX
-                    and math.abs(localPosition.Y) <= boxSize.Y / 2 + marginY
-                    and math.abs(localPosition.Z) <= boxSize.Z / 2 + marginZ then
-                    local volume = boxSize.X * boxSize.Y * boxSize.Z
-                    table.insert(matches, {
-                        name = IslandDisplayAliases[islandModel.Name] or islandModel.Name,
-                        volume = volume,
-                        modelName = islandModel.Name,
-                    })
-                end
-            end
-        end
-    end
-
-    if #matches == 0 then return nil, nil, "tidak masuk bounds model pulau yang tersedia" end
-    table.sort(matches, function(a, b) return a.volume < b.volume end)
-
-    -- Jika dua bounds yang sama-sama cocok memiliki ukuran hampir sama, jangan
-    -- menebak model pulau yang benar. Model yang jauh lebih kecil lebih spesifik
-    -- (contoh: Copper Canyon Mines di dalam kawasan Copper Canyon).
-    if #matches > 1 and matches[2].volume <= matches[1].volume * 1.25 then
-        return nil, nil, "posisi berada pada bounds beberapa pulau; hasil ambigu"
-    end
-
-    return matches[1].name, 0, "Workspace.Islands model bounds: " .. matches[1].modelName
-end
-
-function GetNearestIslandForPosition(position)
-    if typeof(position) ~= "Vector3"
-        or not IsFiniteCoordinate(position.X)
-        or not IsFiniteCoordinate(position.Y)
-        or not IsFiniteCoordinate(position.Z) then
-        return nil, math.huge, "koordinat tidak valid"
-    end
-
-    -- Utamakan geometri model pulau bila tersedia di client.
-    local boundsName, boundsDistance, boundsSource = GetIslandFromWorkspaceBounds(position)
-    if boundsName then
-        return boundsName, boundsDistance, boundsSource
-    end
-
-    local nearestName, nearestDistanceSquared = nil, math.huge
-    local secondName, secondDistanceSquared = nil, math.huge
-
-    for _, islandData in ipairs(ANOMALY_ISLAND_COORDINATES) do
-        local dx = position.X - islandData.position.X
-        local dz = position.Z - islandData.position.Z
-        local distanceSquared = dx * dx + dz * dz
-
-        if distanceSquared < nearestDistanceSquared then
-            secondName, secondDistanceSquared = nearestName, nearestDistanceSquared
-            nearestDistanceSquared = distanceSquared
-            nearestName = islandData.name
-        elseif distanceSquared < secondDistanceSquared and islandData.name ~= nearestName then
-            secondName, secondDistanceSquared = islandData.name, distanceSquared
-        end
-    end
-
-    local nearestDistance = math.sqrt(nearestDistanceSquared)
-    if not nearestName or nearestDistance > ANOMALY_MAX_SPAWN_ANCHOR_DISTANCE then
-        return nil, nearestDistanceSquared, "melewati batas referensi SpawnLocation"
-    end
-
-    -- Jika dua nama pulau berbeda hampir sama dekat, lebih baik Unknown daripada
-    -- salah label karena referensinya saling berdekatan.
-    if secondName and secondName ~= nearestName then
-        local secondDistance = math.sqrt(secondDistanceSquared)
-        if secondDistance - nearestDistance < 35 then
-            return nil, nearestDistanceSquared, "dua referensi pulau terlalu berdekatan; hasil ambigu"
-        end
-    end
-
-    return nearestName, nearestDistanceSquared, "referensi SpawnLocation terdekat"
-end
-
-function GetAnomalyTearIsland(timeoutSeconds, eventContext)
-    local timeout = tonumber(timeoutSeconds) or ANOMALY_LOCATION_TIMEOUT
-    local eventDetectedAt = type(eventContext) == "table"
-        and tonumber(eventContext.detectedAt) or tonumber(eventContext) or os.clock()
-    local eventId = type(eventContext) == "table" and eventContext.id or tostring(eventDetectedAt)
-    local deadline = os.clock() + math.max(timeout, 1)
-    local earliestAt = eventDetectedAt - ANOMALY_TEAR_EVENT_PREGRACE
-
-    StartAnomalyTearWatcher()
-
-    local lastReason = "belum ada Model Tear atau Opening Rift baru yang cocok dengan notifikasi ini"
-    local lastCandidateSummary = "Tidak ada kandidat Tear/Opening baru untuk event ini"
-    local lastObjectName = nil
-    local selectedModel = nil
-    local previousPosition = nil
-    local previousIsland = nil
-    local stableReads = 0
-    local selectedSince = nil
-    -- Simpan penghitung ini di luar repeat agar tetap tersedia saat diagnostic
-    -- dibuat setelah batas waktu pencarian berakhir.
-    local openingVisibleCount = 0
-
-    repeat
-        -- Refresh semua model, bukan FindFirstChild("Tear") yang hanya memilih satu.
-        local folder = FindAnomalyTearsFolder()
-        if folder then RegisterTearModelsInFolder(folder, false) end
-
-        local eligible = {}
-        local visibleCount = 0
-        openingVisibleCount = 0
-        for model, record in pairs(AnomalyTearRecords) do
-            UpdateAnomalyTearRecord(model, record)
-            if record.active then visibleCount += 1 end
-
-            -- Hanya model yang pertama kali terlihat pada jendela notifikasi ini
-            -- yang boleh dipasangkan. Tear lama yang masih aktif tidak boleh dipakai lagi.
-            local belongsToWindow = record.firstSeenAt
-                and record.firstSeenAt >= earliestAt
-                and record.firstSeenAt <= deadline
-            local notAssigned = record.assignedEventId == nil
-                and (record.reservedEventId == nil or record.reservedEventId == eventId)
-            local retainedAfterRemoval = record.removedAt == nil
-                or (record.removedAt >= earliestAt and record.removedAt <= deadline)
-            local positionFresh = record.positionAt
-                and (os.clock() - record.positionAt) <= ANOMALY_TEAR_POSITION_MAX_AGE
-            local positionStable = (record.stablePositionReads or 0) >= ANOMALY_TEAR_POSITION_STABLE_READS
-            local locationNotReused = record.reusedKnownLocation ~= true
-
-            if belongsToWindow and notAssigned and retainedAfterRemoval
-                and positionFresh and positionStable and locationNotReused and record.position then
-                local islandName, distanceSquared, mapSource = GetNearestIslandForPosition(record.position)
-                if islandName then
-                    table.insert(eligible, {
-                        model = model,
-                        record = record,
-                        islandName = islandName,
-                        distanceSquared = distanceSquared,
-                        mapSource = mapSource,
-                        position = record.position,
-                        source = record.positionSource or "Tear model snapshot",
-                    })
-                else
-                    lastReason = "koordinat terbaca, tetapi pemetaan pulau tidak cukup meyakinkan: " .. tostring(mapSource)
-                end
-            elseif belongsToWindow and record.reusedKnownLocation then
-                lastReason = "model baru terlihat pada lokasi yang sudah tercatat; kemungkinan Tear lama stream-in ulang"
-            elseif belongsToWindow and record.positionError then
-                lastReason = tostring(record.positionError)
-            elseif belongsToWindow and record.position and not positionStable then
-                lastReason = "koordinat Rift belum stabil; menunggu pembacaan berikutnya"
-            end
-        end
-
-        -- V8: Opening Rift adalah sumber koordinat event yang berdiri sendiri.
-        -- Periksa hanya Instance yang baru muncul di jendela event ini; jangan
-        -- memakai Opening yang sudah ada ketika watcher mulai.
-        for rift, record in pairs(AnomalyOpeningRecords) do
-            if record.firstSeenAt ~= -math.huge
-                and (os.clock() - record.firstSeenAt) > 180
-                and record.assignedEventId == nil then
-                AnomalyOpeningRecords[rift] = nil
-            else
-            local isInWorkspace = false
-            local okParent, parentState = pcall(function()
-                return rift:IsDescendantOf(Workspace)
-            end)
-            isInWorkspace = okParent and parentState or false
-
-            if isInWorkspace then
-                local position, source = GetCanonicalRiftPosition(rift, true)
-                if position then
-                    if record.lastPositionSample
-                        and (position - record.lastPositionSample).Magnitude <= ANOMALY_TEAR_POSITION_STABLE_DISTANCE then
-                        record.stablePositionReads = (record.stablePositionReads or 0) + 1
-                    else
-                        record.stablePositionReads = 1
-                        record.lastPositionSample = position
-                    end
-                    record.position = position
-                    record.positionAt = os.clock()
-                    record.positionSource = "AnomalyTearOpenings > " .. tostring(source)
-                end
-            end
-
-            if record.position then openingVisibleCount += 1 end
-            local belongsToWindow = record.preexisting ~= true
-                and record.firstSeenAt
-                and record.firstSeenAt >= (eventDetectedAt - ANOMALY_OPENING_EVENT_PREGRACE)
-                and record.firstSeenAt <= deadline
-            local notAssigned = record.assignedEventId == nil
-                and (record.reservedEventId == nil or record.reservedEventId == eventId)
-            local positionFresh = record.positionAt
-                and (os.clock() - record.positionAt) <= ANOMALY_OPENING_POSITION_MAX_AGE
-            -- Opening sudah di-Untrack sebelum di-clone; satu snapshot CFrame
-            -- valid cukup dipakai karena objek ini bisa sangat singkat di client.
-            local positionStable = record.position ~= nil
-
-            if belongsToWindow and notAssigned and positionFresh and positionStable and record.position then
-                local islandName, distanceSquared, mapSource = GetNearestIslandForPosition(record.position)
-                if islandName then
-                    -- Jika model Tear dan Opening Rift menunjuk lokasi yang sama,
-                    -- satukan sebagai satu kandidat fisik agar tidak dianggap ambigu.
-                    local duplicate = nil
-                    for _, candidate in ipairs(eligible) do
-                        if (candidate.position - record.position).Magnitude <= ANOMALY_TEAR_KNOWN_LOCATION_DISTANCE then
-                            duplicate = candidate
-                            break
-                        end
-                    end
-                    if duplicate then
-                        duplicate.openingRecords = duplicate.openingRecords or {}
-                        table.insert(duplicate.openingRecords, record)
-                    else
-                        table.insert(eligible, {
-                            model = nil,
-                            rift = rift,
-                            record = record,
-                            openingRecords = { record },
-                            islandName = islandName,
-                            distanceSquared = distanceSquared,
-                            mapSource = mapSource,
-                            position = record.position,
-                            source = record.positionSource or "Opening Rift snapshot",
-                        })
-                    end
-                else
-                    lastReason = "koordinat Opening Rift terbaca, tetapi pemetaan pulau belum meyakinkan: " .. tostring(mapSource)
-                end
-            end
-            end -- cleanup guard
-        end
-
-        if #eligible >= 1 then
-            -- Bisa ada lebih dari satu Model bernama Tear yang hidup bersamaan
-            -- karena Tear pertama belum di-claim. Pilih record yang waktu pertama
-            -- terlihat paling dekat dengan notifikasi; jika seri, dahulukan yang
-            -- lebih dulu muncul. Record lain tetap tersimpan untuk event berikutnya.
-            table.sort(eligible, function(a, b)
-                local aSeen = tonumber(a.record and a.record.firstSeenAt) or math.huge
-                local bSeen = tonumber(b.record and b.record.firstSeenAt) or math.huge
-                local aDelta = math.abs(aSeen - eventDetectedAt)
-                local bDelta = math.abs(bSeen - eventDetectedAt)
-                if math.abs(aDelta - bDelta) <= 0.001 then
-                    return aSeen < bSeen
-                end
-                return aDelta < bDelta
-            end)
-
-            local candidate = eligible[1]
-            local candidateInstance = candidate.model or candidate.rift
-            lastObjectName = candidateInstance and candidateInstance:GetFullName() or "Opening Rift"
-            local eventDistance = math.abs((tonumber(candidate.record.firstSeenAt) or eventDetectedAt) - eventDetectedAt)
-            lastCandidateSummary = string.format(
-                "%s -> %s (objek terlihat %.2f detik sebelum/sesudah notif; dipilih dari %d kandidat berdasarkan waktu kemunculan; %s)",
-                tostring(candidate.source), candidate.islandName,
-                eventDistance, #eligible,
-                tostring(candidate.mapSource or "pemetaan terverifikasi")
-            )
-
-            local sameModel = selectedModel == candidateInstance
-            local samePosition = previousPosition
-                and (candidate.position - previousPosition).Magnitude <= 50
-            local sameIsland = previousIsland == candidate.islandName
-
-            if sameModel and samePosition and sameIsland then
-                stableReads += 1
-            else
-                selectedModel = candidateInstance
-                previousPosition = candidate.position
-                previousIsland = candidate.islandName
-                stableReads = 1
-                selectedSince = os.clock()
-            end
-
-            -- Jangan buru-buru memilih Tear pertama bila ada Tear kedua yang
-            -- sedang direplikasi pada momen yang hampir bersamaan.
-            if stableReads >= 2 and selectedSince
-                and (os.clock() - selectedSince) >= ANOMALY_TEAR_EVENT_SETTLE then
-                -- Kunci model untuk event ini sebelum task lain mendapat giliran.
-                -- Ini mencegah dua notifikasi concurrent memakai satu model yang sama.
-                candidate.record.reservedEventId = eventId
-                candidate.record.assignedEventId = eventId
-                if candidate.openingRecords then
-                    for _, openingRecord in ipairs(candidate.openingRecords) do
-                        openingRecord.reservedEventId = eventId
-                        openingRecord.assignedEventId = eventId
-                    end
-                end
-                print(string.format(
-                    "[MBG Anomaly Tear] Event %s memilih objek %s | (%.2f, %.2f, %.2f) -> %s | sumber: %s",
-                    tostring(eventId), tostring(candidateInstance and candidateInstance:GetFullName() or "Opening Rift"),
-                    candidate.position.X, candidate.position.Y, candidate.position.Z,
-                    candidate.islandName, tostring(candidate.source)
-                ))
-                return candidate.islandName, nil, candidate.position, candidate.source
-            end
-            if #eligible > 1 then
-                lastReason = string.format(
-                    "ada %d kandidat Tear/Opening aktif; memilih yang waktu kemunculannya paling dekat dengan notifikasi",
-                    #eligible
-                )
-            else
-                lastReason = "satu kandidat Tear/Opening baru cocok; menunggu kestabilan posisi"
-            end
-        else
-            selectedModel = nil
-            previousPosition = nil
-            previousIsland = nil
-            stableReads = 0
-            selectedSince = nil
-            if visibleCount > 0 then
-                local reusedCount, noPositionCount, unstableCount = 0, 0, 0
-                for _, record in pairs(AnomalyTearRecords) do
-                    if record.active then
-                        if record.reusedKnownLocation then reusedCount += 1 end
-                        if not record.position then noPositionCount += 1 end
-                        if record.position and (record.stablePositionReads or 0) < ANOMALY_TEAR_POSITION_STABLE_READS then
-                            unstableCount += 1
-                        end
-                    end
-                end
-                if noPositionCount > 0 then
-                    lastReason = string.format(
-                        "%d model Tear terlihat, tetapi %d belum memiliki koordinat Rift yang valid",
-                        visibleCount, noPositionCount
-                    )
-                elseif reusedCount == visibleCount then
-                    lastReason = string.format(
-                        "%d model yang terlihat cocok dengan lokasi Tear lama; kemungkinan stream-in ulang",
-                        visibleCount
-                    )
-                elseif unstableCount > 0 then
-                    lastReason = string.format(
-                        "%d Tear aktif terlihat, tetapi %d koordinat belum stabil",
-                        visibleCount, unstableCount
-                    )
-                else
-                    lastReason = string.format(
-                        "%d Tear aktif terlihat, tetapi tidak ada yang dapat dipasangkan secara unik dengan notifikasi ini",
-                        visibleCount
-                    )
-                end
-            elseif openingVisibleCount > 0 then
-                lastReason = string.format(
-                    "%d Opening Rift terlihat, tetapi tidak ada snapshot baru yang lolos pencocokan event dan validasi koordinat",
-                    openingVisibleCount
-                )
-            else
-                lastReason = "Model Tear/Opening Rift untuk notifikasi ini belum terlihat/direplikasi ke client selama jendela pencarian"
-            end
-            lastCandidateSummary = "Objek lama, snapshot preexisting, lokasi yang pernah tercatat, dan pasangan ambigu tidak dipakai"
-        end
-
-        if os.clock() < deadline then
-            task.wait(ANOMALY_LOCATION_POLL_INTERVAL)
-        end
-    until os.clock() >= deadline
-
-    local folderStatus = AnomalyTearWatcher.folder and "terlihat" or "tidak terlihat"
-    local openingFolderStatus = AnomalyTearWatcher.openingFolder and "terlihat" or "tidak terlihat"
-    local activeCount = 0
-    for _, record in pairs(AnomalyTearRecords) do
-        if record.active then activeCount += 1 end
-    end
-    local diagnostic = string.format(
-        "Event ID: %s\nAlasan: %s\nTear aktif yang tercatat: %d\nOpening Rift tercatat: %d\nFolder AnomalyTears: %s\nFolder AnomalyTearOpenings: %s\nObjek kandidat: %s\nKandidat: %s\nCatatan: Tear dan Opening Rift dipisah per Instance; snapshot preexisting dikecualikan. Waktu stream-in client bukan ID spawn server.",
-        tostring(eventId), lastReason, activeCount, openingVisibleCount, folderStatus, openingFolderStatus,
-        lastObjectName or "belum dipasangkan", lastCandidateSummary
-    )
-
-    warn(string.format(
-        "[MBG Anomaly Tear] Lokasi event %s belum dapat dipastikan setelah %.0f detik. %s",
-        tostring(eventId), math.max(timeout, 1), diagnostic:gsub("\n", " | ")
-    ))
-    return "Lokasi belum terverifikasi", diagnostic
-end
-
-function SendEventWebhook(eventData, rawText, eventContext)
+local function SendEventWebhook(eventData, rawText, spawnedBy)
     local url = (WEBHOOK_EVENT ~= "") and WEBHOOK_EVENT or WEBHOOK_URL
     if url == "" then return end
 
@@ -3099,44 +1671,20 @@ function SendEventWebhook(eventData, rawText, eventContext)
     }
 
     if eventData.isAnomalySpawn then
-        -- Scanner lokasi V8 berjalan terpisah dari deteksi event. Jika pembacaan
-        -- Opening Rift/XYZ mengalami error, jangan sampai webhook event ikut hilang.
-        local scanOk, islandName, locationDiagnostic, tearPosition, positionSource =
-            pcall(GetAnomalyTearIsland, ANOMALY_LOCATION_TIMEOUT, eventContext)
-        if not scanOk then
-            warn("[MBG Anomaly Tear] Scanner lokasi gagal; webhook tetap dikirim tanpa XYZ: " .. tostring(islandName))
-            islandName = "Lokasi belum terverifikasi"
-            locationDiagnostic = tostring(islandName)
-            tearPosition = nil
-            positionSource = nil
-        end
-        if typeof(tearPosition) == "Vector3" and islandName ~= "Lokasi belum terverifikasi" then
-            embedDescription = "Ada Anomaly Tear baru muncul di **" .. islandName .. "**, gas cari"
-        else
-            embedDescription = "Ada Anomaly Tear baru muncul, tetapi lokasinya belum terverifikasi"
-        end
-
-        -- Tampilan sederhana: lokasi, XYZ dalam satu baris, dan server.
-        -- Diagnostik serta label sumber koordinat tidak ditampilkan di Discord.
-        local hasValidXYZ = typeof(tearPosition) == "Vector3"
-            and IsFiniteCoordinate(tearPosition.X)
-            and IsFiniteCoordinate(tearPosition.Y)
-            and IsFiniteCoordinate(tearPosition.Z)
-        local xyzText = hasValidXYZ
-            and string.format(
-                "```X: %.2f  |  Y: %.2f  |  Z: %.2f```",
-                tearPosition.X, tearPosition.Y, tearPosition.Z
-            )
-            or "**Koordinat belum berhasil dibaca**"
-
+        -- Format singkat sesuai permintaan: tidak menampilkan lokasi/pulau/koordinat.
+        embedDescription = "Ada Anomaly Tear baru muncul, tetapi lokasinya cari sendiri :p"
         eventFields = {
-            { name = "📍 LOKASI", value = "**" .. islandName .. "**", inline = false },
-            { name = "🧭 KOORDINAT XYZ", value = xyzText, inline = false },
             { name = "🌐 SERVER", value = "**" .. SERVER_NAME .. "**", inline = false },
         }
     elseif eventData.isAnomalyFound then
         -- Notifikasi claim memakai teks asli agar username penemu tetap terlihat.
         eventFields = {}
+    elseif eventData.isPotionTracked then
+        table.insert(eventFields, {
+            name = SEP .. " Di-Spawn Oleh",
+            value = "**" .. tostring(spawnedBy or "GRATIS DARI TALON") .. "**",
+            inline = false,
+        })
     else
         table.insert(eventFields, { name = SEP .. " Berakhir Pada", value = "<t:" .. tostring(os.time() + 3600) .. ":R>", inline = true })
     end
@@ -3178,7 +1726,7 @@ end
 --  ada kenaikan Caught selama AFK_THRESHOLD_SECONDS (10 menit).
 -- ============================================================
 
-function FormatCaughtNumber(value)
+local function FormatCaughtNumber(value)
     local number = tonumber(value)
     if number == nil then
         return tostring(value or "Tidak terbaca")
@@ -3198,7 +1746,7 @@ function FormatCaughtNumber(value)
     return grouped
 end
 
-function SendAfkWebhook(pName, mentionStr, avatarUrl, caughtValue)
+local function SendAfkWebhook(pName, mentionStr, avatarUrl, caughtValue)
     SendWebhook(EMOJI_AFK .. " Player AFK Terdeteksi", "Jumlah Caught tidak bertambah selama **10 menit**.", TierColors.AFK, {
         { name = SEP .. " Username",     value = "**" .. pName .. "**", inline = true },
         { name = SEP .. " Total Caught", value = "**" .. FormatCaughtNumber(caughtValue) .. "**", inline = true },
@@ -3206,7 +1754,7 @@ function SendAfkWebhook(pName, mentionStr, avatarUrl, caughtValue)
     }, nil, avatarUrl, mentionStr, "afk")
 end
 
-function SendFishingResumedWebhook(pName, mentionStr, avatarUrl, caughtValue)
+local function SendFishingResumedWebhook(pName, mentionStr, avatarUrl, caughtValue)
     SendWebhook("🎣 Player Kembali Memancing", "Cihuyyy caught kembali bertambah, avatar si bro terdeteksi memancing lagi.", TierColors.Join, {
         { name = SEP .. " Username",     value = "**" .. pName .. "**", inline = true },
         { name = SEP .. " Total Caught", value = "**" .. FormatCaughtNumber(caughtValue) .. "**", inline = true },
@@ -3221,22 +1769,19 @@ end
 --  tidak dianggap sebagai Storm Elemental.
 -- ============================================================
 
--- Weak-key maps prevent old GUI instances from being retained after they are destroyed.
-_hookedLabels = setmetatable({}, { __mode = "k" })
-LabelEventState = setmetatable({}, { __mode = "k" })
-_hookedVisibilityAncestors = setmetatable({}, { __mode = "k" })
-_eventMonitorStarted = false
+local _hookedLabels = setmetatable({}, { __mode = "k" })
+local LabelEventState = setmetatable({}, { __mode = "k" })
+local TrackedHuntActive = {}
+local PendingHuntPotionOwner = {}
+local PendingHuntPotionAt = {}
+local PendingHuntSpawnToken = {}
+local HuntSpawnGeneration = {}
+local HUNT_POTION_VALIDATION_DELAY = 15
 
-function MatchEventText(lower, evData)
-    -- Sky Winds dan Stronger Sky Winds adalah dua event berbeda.
-    -- Cegah trigger umum "sky winds" menangkap nama Stronger Sky Winds.
+local function MatchEventText(lower, evData)
     if evData.isSkyWinds and lower:find("stronger sky winds", 1, true) then
         return false
     end
-
-    -- Trigger eksplisit dari EventHuntData.
-    -- Untuk event Elemental, semua trigger aktif di DB mengandung "elemental",
-    -- sehingga kata "storm" saja tidak pernah cukup untuk memicu webhook.
     for _, trigger in ipairs(evData.textTriggers) do
         if lower:find(trigger, 1, true) then
             if not evData.isElemental or lower:find("elemental", 1, true) then
@@ -3244,132 +1789,265 @@ function MatchEventText(lower, evData)
             end
         end
     end
-
-    -- Fallback seperti pola Heaven, tetapi dipersempit untuk Elemental.
-    -- Ini menjaga toleransi terhadap perubahan kecil pada kalimat GUI tanpa
-    -- membuka false-positive dari Storm Weather / cuaca biasa.
     if evData.isElemental then
         local eventName = nil
         local titleLower = evData.title:lower()
-
-        if titleLower:find("storm", 1, true) then
-            eventName = "storm"
-        elseif titleLower:find("blizzard", 1, true) then
-            eventName = "blizzard"
-        elseif titleLower:find("volcano", 1, true) then
-            eventName = "volcano"
-        end
-
-        if eventName
-            and lower:find(eventName, 1, true)
-            and lower:find("elemental", 1, true) then
+        if titleLower:find("storm", 1, true) then eventName = "storm"
+        elseif titleLower:find("blizzard", 1, true) then eventName = "blizzard"
+        elseif titleLower:find("volcano", 1, true) then eventName = "volcano" end
+        if eventName and lower:find(eventName, 1, true) and lower:find("elemental", 1, true) then
             return true
         end
     end
-
     return false
 end
 
--- Dipisah menjadi helper kecil agar compiler Potassium tidak menumpuk
--- terlalu banyak register lokal dalam ProcessEventText.
-function GetLabelEventState(label)
-    local state = LabelEventState[label]
-    if state == nil then
-        state = {}
-        LabelEventState[label] = state
+local function GetTrackedPotionOwner(evData)
+    local key = evData.potionKind
+    local owner = key and PendingHuntPotionOwner[key]
+    local stamp = key and PendingHuntPotionAt[key]
+    if owner and stamp and (os.clock() - stamp) <= (HUNT_POTION_VALIDATION_DELAY + 5) then
+        PendingHuntPotionOwner[key] = nil
+        PendingHuntPotionAt[key] = nil
+        return owner
     end
-    return state
+    if key then
+        PendingHuntPotionOwner[key] = nil
+        PendingHuntPotionAt[key] = nil
+    end
+    return "GRATIS DARI TALON"
 end
 
-function DispatchMatchedEvent(evData, text)
-    -- Charybdis tidak memakai cooldown; event lain tetap mengikuti cooldown.
-    local isCharybdis = evData.title:lower():find("charybdis", 1, true) ~= nil
-    local now = os.time()
-    local cooldownSeconds = tonumber(evData.customCooldown) or EVENT_COOLDOWN_SECONDS
-
-    if not isCharybdis and (now - (EventCooldown[evData.title] or 0)) < cooldownSeconds then
+local function SendTrackedHuntSpawn(evData, token)
+    -- Jeda ini hanya memberi waktu agar pesan sistem potion yang memicu
+    -- transisi spawn sempat diterima. Bukan berarti potion bisa diminum
+    -- ketika hunt yang sama sudah aktif.
+    task.wait(HUNT_POTION_VALIDATION_DELAY)
+    if not TrackedHuntActive[evData.title]
+        or PendingHuntSpawnToken[evData.title] ~= token then
         return
     end
+    PendingHuntSpawnToken[evData.title] = nil
+    SendEventWebhook(evData, nil, GetTrackedPotionOwner(evData))
+end
 
-    if not isCharybdis then
-        EventCooldown[evData.title] = now
-    end
+local function StartTrackedHunt(evData)
+    if not SCRIPT_ACTIVE or not EVENT_NOTIF_ENABLED then return end
+    if not evData or not evData.isPotionTracked then return end
+    local title = evData.title
+    if TrackedHuntActive[title] then return end
 
-    if evData.isAnomalySpawn then
-        AnomalySpawnEventSequence += 1
-        local eventContext = {
-            id = AnomalySpawnEventSequence,
-            detectedAt = os.clock(),
-        }
-        task.spawn(function()
-            SendEventWebhook(evData, text, eventContext)
-        end)
-    else
-        SendEventWebhook(evData, text)
+    TrackedHuntActive[title] = true
+    HuntSpawnGeneration[title] = (HuntSpawnGeneration[title] or 0) + 1
+    local token = HuntSpawnGeneration[title]
+    PendingHuntSpawnToken[title] = token
+    task.spawn(SendTrackedHuntSpawn, evData, token)
+end
+
+local function StartTrackedHuntsFromBaseline()
+    -- Saat script mulai, label yang sudah menampilkan hunt dianggap kondisi
+    -- awal aktif dan cukup mengirim satu webhook untuk masing-masing hunt.
+    for _, evData in ipairs(EventHuntData) do
+        if evData.isPotionTracked and not TrackedHuntActive[evData.title] then
+            for _, state in pairs(LabelEventState) do
+                if state[evData.title] then
+                    StartTrackedHunt(evData)
+                    break
+                end
+            end
+        end
     end
 end
 
-function ProcessEventText(text, label)
+local function MarkTrackedHuntCatch(fishName)
+    -- Status hunt hanya dibuka kembali setelah server mengumumkan ikan target
+    -- benar-benar diperoleh. Hilangnya label UI tidak pernah menyelesaikan hunt.
+    local lowerFish = string.lower(Trim(tostring(fishName or "")))
+    if lowerFish == "" then return end
+
+    local caughtTargets = {
+        {
+            title = "🌑 Dark Megalodon Hunt Dimulai!",
+            key = "darkmega",
+            fish = "dark megalodon",
+        },
+        {
+            title = "❄️ Glacial Serpent!",
+            key = "glacial",
+            fish = "glacial serpent",
+        },
+    }
+
+    for _, target in ipairs(caughtTargets) do
+        if lowerFish:find(target.fish, 1, true) and TrackedHuntActive[target.title] then
+            TrackedHuntActive[target.title] = false
+            -- Batalkan webhook tertunda bila ikan tertangkap sebelum 15 detik.
+            HuntSpawnGeneration[target.title] = (HuntSpawnGeneration[target.title] or 0) + 1
+            PendingHuntSpawnToken[target.title] = nil
+            PendingHuntPotionOwner[target.key] = nil
+            PendingHuntPotionAt[target.key] = nil
+        end
+    end
+end
+
+local function IsChatUiLabel(label)
+    -- PlayerGui scanner juga melihat label chat. Pesan pemain yang meniru
+    -- kalimat potion tidak boleh dianggap sebagai banner event.
+    local chatRoots = {
+        chat = true,
+        experiencechat = true,
+        chatwindow = true,
+        chatframe = true,
+        chatbar = true,
+        channelparentframe = true,
+        defaultchat = true,
+    }
+
+    local current = label
+    while current and current ~= Players.LocalPlayer.PlayerGui do
+        local name = string.lower(tostring(current.Name or ""))
+        if chatRoots[name] or name:find("chat", 1, true) then
+            return true
+        end
+        current = current.Parent
+    end
+    return false
+end
+
+local function ProcessEventText(text, label)
     if not SCRIPT_ACTIVE or not EVENT_NOTIF_ENABLED then return end
     if not text or text == "" then return end
-
-    local lower = text:lower()
-    local state = GetLabelEventState(label)
+    local lower = tostring(text):lower()
+    local state = LabelEventState[label]
+    if not state then state = {}; LabelEventState[label] = state end
 
     for _, evData in ipairs(EventHuntData) do
         local matched = MatchEventText(lower, evData)
+        -- Filter anti-chat-palsu hanya berlaku untuk spawn potion Hunt yang ditandai.
+        -- Event lain dan scanner ikan tidak memakai filter ini.
+        if evData.isPotionTracked and IsChatUiLabel(label) then
+            matched = false
+        end
         local wasMatched = state[evData.title] or false
         state[evData.title] = matched
-
-        -- Hanya transisi OFF -> ON yang boleh mengirim webhook.
-        if matched and not wasMatched then
-            DispatchMatchedEvent(evData, text)
+        if evData.isPotionTracked then
+            -- Untuk Glacial/Dark Mega, hanya edge OFF -> ON yang memulai hunt.
+            -- Event aktif tetap terkunci sampai MarkTrackedHuntCatch menerima
+            -- hasil tangkapan target dari sumber sistem.
+            if matched and not wasMatched then
+                StartTrackedHunt(evData)
+            end
+        elseif matched and not wasMatched then
+            local isCharybdis = evData.title:lower():find("charybdis", 1, true) ~= nil
+            local now = os.time()
+            local cooldownSeconds = tonumber(evData.customCooldown) or EVENT_COOLDOWN_SECONDS
+            if isCharybdis or (now - (EventCooldown[evData.title] or 0)) >= cooldownSeconds then
+                if not isCharybdis then EventCooldown[evData.title] = now end
+                SendEventWebhook(evData, text)
+            end
         end
     end
 end
 
-function HookLabel(label, baselineOnly)
+local function CaptureHuntPotionAnnouncement(rawText, isSystemMessage)
+    -- Hanya terima pesan dari sumber sistem; chat pemain yang meniru teks ditolak.
+    if not isSystemMessage or not rawText then return end
+    local msg = Trim(StripTags(tostring(rawText)))
+    msg = msg:gsub("^%[Server%]:%s*", "")
+
+    local playerName = msg:match("^(.+) used a Dark Megalodon Hunt potion!$")
+    local key = "darkmega"
+    local eventTitle = "🌑 Dark Megalodon Hunt Dimulai!"
+    if not playerName then
+        playerName = msg:match("^(.+) used a Glacial Serpent Hunt potion!$")
+        key = "glacial"
+        eventTitle = "❄️ Glacial Serpent!"
+    end
+
+    if not playerName or playerName == "" or playerName:find(":", 1, true) then
+        return
+    end
+
+    -- Abaikan potion yang diminum ketika event sudah aktif, kecuali sedang
+    -- berada dalam jendela validasi 15 detik untuk spawn yang baru terdeteksi.
+    local isPendingSpawn = PendingHuntSpawnToken[eventTitle] ~= nil
+    if TrackedHuntActive[eventTitle] and not isPendingSpawn then
+        return
+    end
+
+    -- Simpan pengumuman sistem pertama; pesan berikutnya tidak menimpa pemicu.
+    if PendingHuntPotionOwner[key] == nil then
+        PendingHuntPotionOwner[key] = Trim(playerName)
+        PendingHuntPotionAt[key] = os.clock()
+    end
+
+    -- Pesan sistem potion HANYA menyimpan atribusi nama peminum.
+    -- Pesan chat tidak pernah memulai event/webhook. Pemicu awal tetap
+    -- berasal dari UI Text Trigger melalui HookLabel/ProcessEventText.
+end
+
+local function CaptureHuntSystemSpawnAnnouncement(rawText, isSystemMessage)
+    -- Pengumuman server untuk spawn otomatis juga bisa muncul melalui chat.
+    -- Sumber harus sistem; teks chat pemain, meskipun sama persis, diabaikan.
+    if not isSystemMessage or not rawText then return end
+    local lower = string.lower(Trim(StripTags(tostring(rawText))))
+    if lower == "" then return end
+
+    -- Pesan hasil tangkapan atau pesan akhir bukan pengumuman spawn baru.
+    if lower:find("obtained", 1, true)
+        or lower:find("caught", 1, true)
+        or lower:find("has ended", 1, true)
+        or lower:find("event ended", 1, true)
+        or lower:find("hunt ended", 1, true)
+        or lower:find("finished", 1, true) then
+        return
+    end
+
+    -- Jangan memulai tracking dari chat, termasuk pengumuman sistem.
+    -- Untuk Glacial/Dark Mega, event spawn tetap dimulai hanya oleh UI Text Trigger.
+    -- Pesan sistem di sini hanya dipakai untuk jalur parser umum/catch jika relevan.
+end
+
+local function HookLabel(label, baselineOnly)
     if _hookedLabels[label] then return end
     _hookedLabels[label] = true
-
     if baselineOnly then
-        -- Saat execute, event yang sudah aktif dianggap kondisi awal.
-        -- Tidak mengirim ON webhook dan tidak membuat scheduler baru.
         local lower = (label.Text or ""):lower()
         local state = {}
         LabelEventState[label] = state
+        local isChatLabel = IsChatUiLabel(label)
         for _, evData in ipairs(EventHuntData) do
-            state[evData.title] = MatchEventText(lower, evData)
+            local matched = MatchEventText(lower, evData)
+            if evData.isPotionTracked and isChatLabel then
+                matched = false
+            end
+            state[evData.title] = matched
         end
     else
-        -- Label baru setelah monitor aktif diproses langsung, mengikuti Heaven.
         ProcessEventText(label.Text, label)
     end
-
     label:GetPropertyChangedSignal("Text"):Connect(function()
         ProcessEventText(label.Text, label)
     end)
-
     label.AncestryChanged:Connect(function(_, parent)
         if not parent then
+            -- Label UI boleh hilang kapan saja; itu bukan bukti hunt selesai.
             LabelEventState[label] = nil
         end
     end)
 end
 
-function StartEventMonitor()
+local function StartEventMonitor()
     task.spawn(function()
         local pg = Players.LocalPlayer:WaitForChild("PlayerGui", 30)
         if not pg then return end
-
-        -- Label yang sudah ada saat execute hanya dijadikan baseline.
         for _, v in ipairs(pg:GetDescendants()) do
             if v:IsA("TextLabel") or v:IsA("TextButton") then
                 HookLabel(v, true)
             end
         end
-
-        -- Label yang muncul setelah monitor aktif langsung diproses seperti Heaven.
+        -- Event yang sudah aktif saat script mulai dikirim satu kali.
+        StartTrackedHuntsFromBaseline()
         pg.DescendantAdded:Connect(function(v)
             if v:IsA("TextLabel") or v:IsA("TextButton") then
                 task.wait(0)
@@ -3383,7 +2061,7 @@ end
 --  CHAT PARSING & DETECTION
 -- ============================================================
 
-function ParseChat(rawMsg)
+local function ParseChat(rawMsg)
     if not rawMsg then return nil end
 
     -- Bersihkan RichText/tag dan prefix [Server] tanpa mengubah isi nama/ikan.
@@ -3461,10 +2139,10 @@ function ParseChat(rawMsg)
     }
 end
 
-CLOUDINARY_CLOUD_NAME = "pd5qqwr4"
-CLOUDINARY_WATERMARK_ID = "D3770010-C528-4FA2-B72B-98C0D25646B5"
+local CLOUDINARY_CLOUD_NAME = "pd5qqwr4"
+local CLOUDINARY_WATERMARK_ID = "D3770010-C528-4FA2-B72B-98C0D25646B5"
 
-function Base64EncodeUrl(url)
+local function Base64EncodeUrl(url)
     local ok, result = pcall(function()
         if syn and syn.crypt and syn.crypt.base64 and syn.crypt.base64.encode then
             return syn.crypt.base64.encode(url)
@@ -3480,7 +2158,7 @@ function Base64EncodeUrl(url)
     return ok and result or nil
 end
 
-function GetRobloxAvatarUrlById(userId)
+local function GetRobloxAvatarUrlById(userId)
     if not userId then return nil end
 
     local ok, body = pcall(function()
@@ -3509,7 +2187,7 @@ end
 --  Hasilnya hanya berupa URL transformasi.
 -- ============================================================
 
-function GetRobloxFishImageUrl(baseName)
+local function GetRobloxFishImageUrl(baseName)
     if not baseName or baseName == "" then return nil end
 
     local entry = GetAutoEntry(baseName)
@@ -3595,7 +2273,7 @@ GetFishCompositeImageURL = function(baseName)
     return cloudinaryUrl
 end
 
-function GetAvatarUrlById(userId)
+local function GetAvatarUrlById(userId)
     local avatarUrl = GetRobloxAvatarUrlById(userId)
     if not avatarUrl then return nil end
 
@@ -3625,7 +2303,7 @@ end
 --  Notif reset lagi (afkNotified = false) begitu player itu catch lagi.
 -- ============================================================
 
-function GetCaughtStat(player)
+local function GetCaughtStat(player)
     if not player then return nil end
     local names = { "FishCaught", "fishCaught", "Fish Caught", "Caught", "caught" }
     local candidates = {}
@@ -3661,7 +2339,7 @@ function GetCaughtStat(player)
     return best
 end
 
-function ReadCaughtValueWithRetry(player, attempts, interval)
+local function ReadCaughtValueWithRetry(player, attempts, interval)
     attempts = attempts or 12
     interval = interval or 0.75
     for i = 1, attempts do
@@ -3676,7 +2354,7 @@ function ReadCaughtValueWithRetry(player, attempts, interval)
     return nil, nil
 end
 
-function StartAfkMonitor()
+local function StartAfkMonitor()
     task.spawn(function()
         while SCRIPT_ACTIVE do
             task.wait(AFK_CHECK_INTERVAL)
@@ -3740,12 +2418,20 @@ function StartAfkMonitor()
     end)
 end
 
-function CheckAndSend(rawMsg)
+local function CheckAndSend(rawMsg, isTrustedHuntSystemMessage)
     if not SCRIPT_ACTIVE then return end
     if not string.find(string.lower(rawMsg), "obtained") then return end
 
     local data = ParseChat(rawMsg)
     if not data then return end
+
+    -- Anti-spoof ini KHUSUS untuk siklus Event Hunt potion (Glacial/Dark Mega):
+    -- hanya hasil tangkapan dari sumber sistem tepercaya yang boleh membuka kunci hunt.
+    -- Pemeriksaan ini TIDAK memblokir atau mengubah webhook ikan Secret/Forgotten
+    -- maupun webhook tangkapan ikan lainnya; alur webhook di bawah tetap berjalan.
+    if isTrustedHuntSystemMessage then
+        MarkTrackedHuntCatch(data.fish)
+    end
 
     local targetPlayer = FindPlayer(data.player)
     local uid = (targetPlayer and targetPlayer.UserId)
@@ -3836,7 +2522,7 @@ end
 --  BACKPACK MONITOR
 -- ============================================================
 
-function WatchBackpack(bp)
+local function WatchBackpack(bp)
     bp.ChildAdded:Connect(function(item)
         task.wait(0.1)
         local baseName = FindSecretFish(item.Name)
@@ -3847,7 +2533,7 @@ function WatchBackpack(bp)
     end)
 end
 
-function WatchForFish(player)
+local function WatchForFish(player)
     local bp = player:FindFirstChild("Backpack")
     if bp then WatchBackpack(bp) end
     player.CharacterAdded:Connect(function()
@@ -3860,7 +2546,7 @@ end
 --  HOOK CHAT
 -- ============================================================
 
-function HookChat()
+local function HookChat()
     -- Queue khusus command !mbg supaya kalau beberapa orang mengetik hampir
     -- bersamaan, request Check Player tidak ditembak ke webhook secara serentak.
     -- Ini juga mencegah satu pesan yang terbaca lewat TextChatService + Legacy
@@ -3921,10 +2607,13 @@ function HookChat()
             local text = tostring(msg.Text or "")
             if text == "" then return end
 
-            -- Jangan lagi bergantung pada TextSource == nil. Pesan chat pemain
-            -- tetap diproses untuk command, sedangkan CheckAndSend() hanya
-            -- dijalankan untuk pesan yang memang berisi hasil catch.
-            CheckAndSend(text)
+            -- Pesan sistem TextChatService tidak memiliki TextSource.
+            -- Pesan pemain tetap dapat diproses untuk command, tetapi tidak
+            -- dapat mengklaim pemicu potion atau menyelesaikan hunt.
+            local isSystemMessage = (msg.TextSource == nil)
+            CaptureHuntPotionAnnouncement(text, isSystemMessage)
+            CaptureHuntSystemSpawnAnnouncement(text, isSystemMessage)
+            CheckAndSend(text, isSystemMessage)
 
             if IsCheckPlayerCommand(text) and SCRIPT_ACTIVE then
                 local senderUserId = msg.TextSource and msg.TextSource.UserId or 0
@@ -3943,10 +2632,21 @@ function HookChat()
                 local text = tostring(d.Message)
                 if text == "" then return end
 
-                -- Legacy Chat tetap menjadi fallback untuk detector catch.
+                local speaker = tostring(d.FromSpeaker or d.Speaker or "")
+                local isSystemSpeaker = (speaker == "Server" or speaker == "System" or speaker == "[Server]")
+                CaptureHuntPotionAnnouncement(text, isSystemSpeaker)
+                CaptureHuntSystemSpawnAnnouncement(text, isSystemSpeaker)
+
+                -- Legacy Chat tetap menjadi fallback detector catch. Sumber
+                -- pesan harus speaker sistem; prefix teks saja tidak dipercaya
+                -- karena bisa ditiru oleh pemain.
                 local lowerMsg = string.lower(text)
-                if string.find(lowerMsg, "%[server%]") or string.find(lowerMsg, "obtained") then
-                    CheckAndSend(text)
+                if isSystemSpeaker and (string.find(lowerMsg, "%[server%]") or string.find(lowerMsg, "obtained")) then
+                    CheckAndSend(text, true)
+                elseif string.find(lowerMsg, "obtained") then
+                    -- Pertahankan webhook catch lama untuk chat lain, tetapi
+                    -- jangan pernah izinkan chat pemain membuka kunci hunt.
+                    CheckAndSend(text, false)
                 end
 
                 if IsCheckPlayerCommand(text) and SCRIPT_ACTIVE then
@@ -3965,10 +2665,10 @@ end
 --  lalu mengirim webhook saat status BALANCE/UNBALANCED berubah.
 -- ============================================================
 
-BALANCE_CHECK_INTERVAL = 107
-_lastBalanceState = nil
+local BALANCE_CHECK_INTERVAL = 107
+local _lastBalanceState = nil
 
-function GetCountersFolder()
+local function GetCountersFolder()
     local islands = Workspace:FindFirstChild("Islands")
     if not islands then return nil end
 
@@ -3981,7 +2681,7 @@ function GetCountersFolder()
     return throneFishing:FindFirstChild("Counters")
 end
 
-function GetElementCounts()
+local function GetElementCounts()
     local counters = GetCountersFolder()
     if not counters then
         return nil
@@ -4003,7 +2703,7 @@ function GetElementCounts()
     return counts
 end
 
-function GetElementPlayerNames(element)
+local function GetElementPlayerNames(element)
     local counters = GetCountersFolder()
     if not counters then return "—" end
 
@@ -4210,7 +2910,7 @@ function GetElementPlayerNames(element)
     return table.concat(names, ", ")
 end
 
-function SendElementalBalancerWebhook(isBalanced, fire, frozen, storm)
+local function SendElementalBalancerWebhook(isBalanced, fire, frozen, storm)
     local url = (WEBHOOK_BALANCER ~= "" and WEBHOOK_BALANCER)
         or ((WEBHOOK_EVENT ~= "") and WEBHOOK_EVENT or WEBHOOK_URL)
 
@@ -4292,7 +2992,7 @@ function SendElementalBalancerWebhook(isBalanced, fire, frozen, storm)
     })
 end
 
-function StartElementalBalancerMonitor()
+local function StartElementalBalancerMonitor()
     task.spawn(function()
         while SCRIPT_ACTIVE do
             task.wait(BALANCE_CHECK_INTERVAL)
@@ -4349,7 +3049,7 @@ end
 --  START MONITORING
 -- ============================================================
 
-function StartMonitoring()
+local function StartMonitoring()
     CacheSpawnLocations() -- scan folder "!!! SPAWN LOCATIONS" sekali di awal monitoring
 
     local allPlayers = Players:GetPlayers()
@@ -4469,7 +3169,7 @@ function StartMonitoring()
                 LeaveTimers[pId] = nil
                 local notBackContent = BuildContent(mentionStr, "notback")
                 PostWebhook(WEBHOOK_URL, {
-                    username   = "SERVER GADISSSSS",
+                    username   = "SERVER " .. SERVER_NAME,
                     avatar_url = WEBHOOK_AVATAR,
                     content    = notBackContent,
                     embeds     = { BuildEmbed(EMOJI_NOTBACK .. " Player Tidak Kembali", "Pemain ini belum balik lagi ke server, semoga aman ya~", TierColors.NotBack, {
@@ -4487,7 +3187,7 @@ end
 --  UI
 -- ============================================================
 
-function CreateUI()
+local function CreateUI()
     local gui = Instance.new("ScreenGui")
     gui.Name         = "BloxGankUI"
     gui.ResetOnSpawn = false
@@ -4524,7 +3224,7 @@ function CreateUI()
     topBarFix.BackgroundColor3 = Color3.fromRGB(30, 30, 30); topBarFix.BorderSizePixel = 0; topBarFix.Parent = topBar
 
     local title = Instance.new("TextLabel")
-    title.Text = "🎣 Main Bareng Gengz Monitor (07 Dec 26)"; title.Size = UDim2.new(1, -80, 1, 0); title.Position = UDim2.new(0, 10, 0, 0)
+    title.Text = "🎣 Main Bareng Gengz Monitor (" .. MAIN_DATE .. ")"; title.Size = UDim2.new(1, -80, 1, 0); title.Position = UDim2.new(0, 10, 0, 0)
     title.BackgroundTransparency = 1; title.TextColor3 = Color3.fromRGB(255, 255, 255)
     title.Font = Enum.Font.GothamBold; title.TextSize = 13; title.TextXAlignment = Enum.TextXAlignment.Left; title.Parent = topBar
 
@@ -4935,7 +3635,7 @@ end
 --  INIT
 -- ============================================================
 
-uiOk, uiErr = pcall(CreateUI)
+local uiOk, uiErr = pcall(CreateUI)
 if not uiOk then
     warn("[M B G] Gagal bikin UI: " .. tostring(uiErr))
 end
