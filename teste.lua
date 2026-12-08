@@ -1,5 +1,5 @@
 -- ============================================================
---  MBG Server Monitor - Rebuild from ACUAN LAMA  |  TIKTOK: @mainbarenggengz 
+--  MBG Server Monitor |  TIKTOK: @mainbarenggengz 
 -- ============================================================
 
 local HttpService                = game:GetService("HttpService")
@@ -526,7 +526,7 @@ end
 
 -- ============================================================
 --  EVENT HUNT DATABASE
---  Basis event mengikuti ACUAN LAMA; Glacial Serpent dan Dark Megalodon
+--  Glacial Serpent dan Dark Megalodon
 --  ditambahkan dengan tracking status aktif/berakhir dan sumber spawn.
 -- ============================================================
 
