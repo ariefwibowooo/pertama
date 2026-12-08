@@ -12,7 +12,7 @@ local Workspace                  = game:GetService("Workspace")
 
 local WEBHOOK_URL                = ""
 local SERVER_NAME                = "SERVER BANG DULLL" -- Nama server cukup diubah dari sini
-local MAIN_DATE                  = "09 Dec 26" -- Tanggal versi/judul monitor, ubah dari sini
+local MAIN_DATE                  = "10 Dec 26" -- Tanggal versi/judul monitor, ubah dari sini
 local WEBHOOK_STATS              = "" -- NOTE: dipertahankan sebagai fallback URL buat "Check Player On Server"
                                       -- kalau WEBHOOK_CHECKPLAYER kosong. Embed rekap otomatis "Server Stats"
                                       -- yang dulu numpang di sini SUDAH DIHAPUS sesuai request.
@@ -133,6 +133,7 @@ local MemberList = {
     { username = "USERROBLOX",       display = "NAMA",                 id = "1032602143363960833" },
     { username = "USERROBLOX",       display = "NAMA",                 id = "1032602143363960833" },
     { username = "USERROBLOX",       display = "NAMA",                 id = "1032602143363960833" },
+
 
 }
 
@@ -602,7 +603,7 @@ local EventHuntData = {
         isElemental  = true,
     },
     {
-        textTriggers = { "glacial serpent hunt" },
+        textTriggers = { "glacial serpent hunt", "glacial serpent" },
         title        = "❄️ Glacial Serpent!",
         description  = "Siapa cepat dia dapat :p",
         color        = 4944093,
@@ -612,7 +613,7 @@ local EventHuntData = {
         potionKind   = "glacial",
     },
     {
-        textTriggers = { "dark megalodon hunt" },
+        textTriggers = { "dark megalodon hunt", "dark megalodon" },
         title        = "🌑 Dark Megalodon Hunt Dimulai!",
         description  = "SEMOGA MUTASI GUYSS!!!!\n\nyang udah dapat gantian yaahhhh (siap tampung sumbangan potion dari orang baekkkk 🫡🫡)",
         color        = 2303786,
@@ -698,7 +699,7 @@ local EventHuntData = {
     ]]
     --[[ dinonaktifkan -- Dark Megalodon Hunt
     {
-        textTriggers = { "dark megalodon hunt" },
+        textTriggers = { "dark megalodon hunt", "dark megalodon" },
         title        = "🌑 Dark Megalodon Hunt Dimulai!",
         description  = "Dark Mega guys " .. EMOJI_MEGALODON,
         color        = 2303786,
@@ -1727,69 +1728,6 @@ local PendingHuntSpawnToken = {}
 local HuntSpawnGeneration = {}
 local HUNT_POTION_VALIDATION_DELAY = 15
 
--- Kata-kata ini menandakan teks hunt sudah menjadi riwayat/hasil akhir,
--- bukan banner hunt yang sedang aktif. Filter dipakai untuk baseline dan
--- perubahan teks UI agar script yang baru dijalankan tidak mengirim event lama.
-local TrackedHuntTerminalWords = {
-    "obtained", "caught", "has ended", "event ended", "hunt ended",
-    "ended", "expired", "finished", "completed", "no longer active",
-}
-
-local function IsTrackedHuntTerminalText(lower)
-    lower = tostring(lower or ""):lower()
-    for _, word in ipairs(TrackedHuntTerminalWords) do
-        if lower:find(word, 1, true) then
-            return true
-        end
-    end
-    return false
-end
-
--- Hanya GUI yang benar-benar terlihat yang boleh dianggap sebagai banner aktif.
--- Ini mencegah teks lama dari panel yang sudah disembunyikan memicu webhook.
-local function IsGuiLabelVisible(label)
-    if not label or not label:IsA("GuiObject") then return false end
-    local current = label
-    while current do
-        if current:IsA("GuiObject") and not current.Visible then
-            return false
-        end
-        if current:IsA("LayerCollector") and not current.Enabled then
-            return false
-        end
-        if current == Players.LocalPlayer.PlayerGui then
-            break
-        end
-        current = current.Parent
-    end
-    return true
-end
-
-local function IsCenterScreenHuntLabel(label)
-    local camera = Workspace.CurrentCamera
-    if not camera then return false end
-
-    local viewport = camera.ViewportSize
-    if viewport.X <= 0 or viewport.Y <= 0 then return false end
-
-    local centerX = label.AbsolutePosition.X + (label.AbsoluteSize.X / 2)
-    local centerY = label.AbsolutePosition.Y + (label.AbsoluteSize.Y / 2)
-
-    -- Banner utama hunt muncul di area tengah layar. Abaikan label di tepi
-    -- layar agar teks dari panel/overlay lain tidak menjadi pemicu baseline.
-    return centerX >= viewport.X * 0.15
-        and centerX <= viewport.X * 0.85
-        and centerY >= viewport.Y * 0.15
-        and centerY <= viewport.Y * 0.85
-end
-
-local function IsActiveTrackedHuntLabel(label, lower)
-    if not IsGuiLabelVisible(label) then return false end
-    if not IsCenterScreenHuntLabel(label) then return false end
-    if IsTrackedHuntTerminalText(lower) then return false end
-    return true
-end
-
 local function MatchEventText(lower, evData)
     if evData.isSkyWinds and lower:find("stronger sky winds", 1, true) then
         return false
@@ -1830,7 +1768,7 @@ local function GetTrackedPotionOwner(evData)
     return "GRATIS DARI TALON"
 end
 
-local function SendTrackedHuntSpawn(evData, token, forceFreeAttribution)
+local function SendTrackedHuntSpawn(evData, token)
     -- Jeda ini hanya memberi waktu agar pesan sistem potion yang memicu
     -- transisi spawn sempat diterima. Bukan berarti potion bisa diminum
     -- ketika hunt yang sama sudah aktif.
@@ -1840,11 +1778,10 @@ local function SendTrackedHuntSpawn(evData, token, forceFreeAttribution)
         return
     end
     PendingHuntSpawnToken[evData.title] = nil
-    local spawnedBy = forceFreeAttribution and "GRATIS DARI TALON" or GetTrackedPotionOwner(evData)
-    SendEventWebhook(evData, nil, spawnedBy)
+    SendEventWebhook(evData, nil, GetTrackedPotionOwner(evData))
 end
 
-local function StartTrackedHunt(evData, forceFreeAttribution)
+local function StartTrackedHunt(evData)
     if not SCRIPT_ACTIVE or not EVENT_NOTIF_ENABLED then return end
     if not evData or not evData.isPotionTracked then return end
     local title = evData.title
@@ -1854,26 +1791,17 @@ local function StartTrackedHunt(evData, forceFreeAttribution)
     HuntSpawnGeneration[title] = (HuntSpawnGeneration[title] or 0) + 1
     local token = HuntSpawnGeneration[title]
     PendingHuntSpawnToken[title] = token
-    task.spawn(SendTrackedHuntSpawn, evData, token, forceFreeAttribution == true)
+    task.spawn(SendTrackedHuntSpawn, evData, token)
 end
 
 local function StartTrackedHuntsFromBaseline()
-    -- Saat Start Monitoring, hanya banner hunt yang masih terlihat dan tidak
-    -- memuat status akhir yang dianggap aktif. TrackedHuntActive mencegah
-    -- duplikasi jika beberapa label menampilkan event yang sama.
+    -- Saat script mulai, label yang sudah menampilkan hunt dianggap kondisi
+    -- awal aktif dan cukup mengirim satu webhook untuk masing-masing hunt.
     for _, evData in ipairs(EventHuntData) do
         if evData.isPotionTracked and not TrackedHuntActive[evData.title] then
             for _, state in pairs(LabelEventState) do
                 if state[evData.title] then
-                    -- Baseline berarti event sudah aktif sebelum monitoring dimulai.
-                    -- Atribusinya selalu Gratis dari si Talon, bukan potion yang
-                    -- kebetulan terbaca saat proses scan awal berlangsung.
-                    local key = evData.potionKind
-                    if key then
-                        PendingHuntPotionOwner[key] = nil
-                        PendingHuntPotionAt[key] = nil
-                    end
-                    StartTrackedHunt(evData, true)
+                    StartTrackedHunt(evData)
                     break
                 end
             end
@@ -1945,9 +1873,6 @@ local function ProcessEventText(text, label)
 
     for _, evData in ipairs(EventHuntData) do
         local matched = MatchEventText(lower, evData)
-        if evData.isPotionTracked and not IsActiveTrackedHuntLabel(label, lower) then
-            matched = false
-        end
         -- Filter anti-chat-palsu hanya berlaku untuk spawn potion Hunt yang ditandai.
         -- Event lain dan scanner ikan tidak memakai filter ini.
         if evData.isPotionTracked and IsChatUiLabel(label) then
@@ -2043,7 +1968,7 @@ local function HookLabel(label, baselineOnly)
         local isChatLabel = IsChatUiLabel(label)
         for _, evData in ipairs(EventHuntData) do
             local matched = MatchEventText(lower, evData)
-            if evData.isPotionTracked and (isChatLabel or not IsActiveTrackedHuntLabel(label, lower)) then
+            if evData.isPotionTracked and isChatLabel then
                 matched = false
             end
             state[evData.title] = matched
@@ -2062,6 +1987,53 @@ local function HookLabel(label, baselineOnly)
     end)
 end
 
+local function RefreshTrackedHuntBaseline(pg)
+    if not pg then return end
+
+    -- Baca ulang keadaan UI setelah PlayerGui selesai dirender. Banner tengah
+    -- tetap menjadi pemicu respawn; pemeriksaan ini hanya untuk mengetahui
+    -- apakah salah satu hunt sudah aktif sebelum monitor mulai.
+    for _, label in ipairs(pg:GetDescendants()) do
+        if label:IsA("TextLabel") or label:IsA("TextButton") then
+            local isVisible = true
+            local ancestor = label
+            while ancestor and ancestor ~= pg do
+                if ancestor:IsA("GuiObject") and not ancestor.Visible then
+                    isVisible = false
+                    break
+                end
+                ancestor = ancestor.Parent
+            end
+
+            if isVisible and not IsChatUiLabel(label) then
+                local lower = tostring(label.Text or ""):lower()
+                local isTerminal = lower:find("has ended", 1, true)
+                    or lower:find("event ended", 1, true)
+                    or lower:find("hunt ended", 1, true)
+                    or lower:find("ended", 1, true)
+                    or lower:find("expired", 1, true)
+                    or lower:find("finished", 1, true)
+                    or lower:find("completed", 1, true)
+                    or lower:find("no longer active", 1, true)
+
+                local state = LabelEventState[label]
+                if not state then
+                    state = {}
+                    LabelEventState[label] = state
+                end
+
+                for _, evData in ipairs(EventHuntData) do
+                    if evData.isPotionTracked then
+                        state[evData.title] = (not isTerminal) and MatchEventText(lower, evData) or false
+                    end
+                end
+            end
+        end
+    end
+
+    StartTrackedHuntsFromBaseline()
+end
+
 local function StartEventMonitor()
     task.spawn(function()
         local pg = Players.LocalPlayer:WaitForChild("PlayerGui", 30)
@@ -2071,9 +2043,17 @@ local function StartEventMonitor()
                 HookLabel(v, true)
             end
         end
-        -- Event yang sudah aktif pada UI utama saat Start Monitoring dikirim satu kali.
-        -- Chatbox, label tersembunyi, dan teks berstatus selesai tidak ikut dihitung.
-        StartTrackedHuntsFromBaseline()
+
+        -- UI event kadang baru mengisi teks setelah PlayerGui selesai dibuat.
+        -- Ulangi baseline scan beberapa kali agar hunt yang sudah aktif saat
+        -- monitor dimulai tidak terlewat. StartTrackedHunt mencegah duplikasi.
+        RefreshTrackedHuntBaseline(pg)
+        for _, delaySeconds in ipairs({ 1, 2, 3 }) do
+            task.wait(delaySeconds)
+            if not SCRIPT_ACTIVE then return end
+            RefreshTrackedHuntBaseline(pg)
+        end
+
         pg.DescendantAdded:Connect(function(v)
             if v:IsA("TextLabel") or v:IsA("TextButton") then
                 task.wait(0)
