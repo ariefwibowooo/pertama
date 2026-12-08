@@ -12,7 +12,7 @@ local Workspace                  = game:GetService("Workspace")
 
 local WEBHOOK_URL                = ""
 local SERVER_NAME                = "SERVER GADISSSSS" -- Nama server cukup diubah dari sini
-local MAIN_DATE                  = "9 Dec 26" -- Tanggal versi/judul monitor, ubah dari sini
+local MAIN_DATE                  = "10 Dec 26" -- Tanggal versi/judul monitor, ubah dari sini
 local WEBHOOK_STATS              = "" -- NOTE: dipertahankan sebagai fallback URL buat "Check Player On Server"
                                       -- kalau WEBHOOK_CHECKPLAYER kosong. Embed rekap otomatis "Server Stats"
                                       -- yang dulu numpang di sini SUDAH DIHAPUS sesuai request.
@@ -181,7 +181,7 @@ end
     "Mutant Runic Koi", "Ketupat Whale", "Cosmic Mutant Shark", "Strawberry Orca",
     "Bonemaw Tyrant", "Deepsea Monster Axolotl", "Blocky Lochness Monster", "Aurelion",
     "Runic Enchant Stone", "Frogalloon", "Coral Whale", "Flame Tyrant", "Withering Core",
-    "Sea Eater", "Thunderzilla", "Iridesca", "Frostbite Leviathan", "Fluorivane",
+    "Sea Eater", "Thunderzilla", "Iridesca", "Frostbite Leviathan", "Fluorivane", "Voidspire Core",
     "Cerulean Dragon", "Machodon", "Scorching Veinmaw", "Crystalline Behemoth",
     "Frostmoon Whale", "Crystal Goliath", "Eggy Enchant Stone", "Dark Megalodon",
     "Elemental Tempestray", "Glacial Serpent", "Caustic Maw", "Coral Reaper",
@@ -231,6 +231,7 @@ local LegendaryCrystalList = {
 
 local WitheringCoreList = { ["Withering Core"] = true }
 local TribunalWitheringCoreList = { ["Tribunal Withering Core"] = true }
+local VoidspireCoreList = { ["Voidspire Core"] = true }
 
 -- ============================================================
 --  MYTHIC TIER (embed merah, terpisah dari Secret/Ruby/Legendary)
@@ -2291,7 +2292,7 @@ GetFishCompositeImageURL = function(baseName)
     local cloudinaryUrl = "https://res.cloudinary.com/" .. CLOUDINARY_CLOUD_NAME
         .. "/image/upload/c_fill,w_420,h_420"
         .. "/l_fetch:" .. encodedFish
-        .. "/c_fit,w_360,h_360/fl_layer_apply,g_center"
+        .. "/c_fit,w_390,h_390/fl_layer_apply,g_center"
         .. "/" .. CLOUDINARY_WATERMARK_ID
 
     FishCompositeCache[baseName] = cloudinaryUrl
