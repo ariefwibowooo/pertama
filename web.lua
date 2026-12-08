@@ -543,7 +543,7 @@ local EventHuntData = {
             "anomaly tears has opened",
         },
         title          = "🌀 Anomaly Tear Terbuka!",
-        description    = "Ada Anomaly Tear baru muncul, tetapi lokasinya cari sendiri :p",
+        description    = "Ada Anomaly Tear baru muncul, tapi lokasinya cari sendiri :p",
         color          = 9055202,
         emoji          = "🌀",
         thumbUrl       = BRAND_ICON,
@@ -751,7 +751,6 @@ local AvatarCache          = {}
 local LeaveTimers     = {}
 local PlayerStats     = {}
 local PlayerNameToId  = {}
-local SpawnPointCache = {} -- {name, position} hasil scan folder "!!! SPAWN LOCATIONS"
 
 -- ============================================================
 --  AFK / IDLE DETECTION (tidak ada kenaikan Caught selama 10 menit)
@@ -1139,77 +1138,6 @@ local function FindPlayerValueInWorkspace(player, names)
     return nil
 end
 
--- ============================================================
---  NEAREST SPAWN LOCATION (fallback lokasi player)
---  Game ini gak nge-track lokasi player lewat stat, jadi kita
---  hitung sendiri: cari SpawnLocation terdekat dari posisi
---  HumanoidRootPart player. Posisi character direplikasi ke semua
---  client jadi ini reliable, beda sama data privat semacam stat.
--- ============================================================
-
-local SPAWN_FOLDER_NAME  = "!!! SPAWN LOCATIONS"
-local SPAWN_MAX_DISTANCE = 400 -- studs, di atas ini dianggap "Unknown Area"
-
-local function CacheSpawnLocations()
-    SpawnPointCache = {}
-    local folder = Workspace:FindFirstChild(SPAWN_FOLDER_NAME)
-    if not folder then
-        warn("[M B G DEBUG] Folder '" .. SPAWN_FOLDER_NAME .. "' tidak ditemukan di Workspace!")
-        return
-    end
-
-    for _, obj in ipairs(folder:GetDescendants()) do
-        if obj:IsA("BasePart") and obj.Name:lower():find("spawn", 1, true) then
-            local lowerName = obj.Name:lower()
-            local areaName
-
-            if lowerName == "spawnlocation" or lowerName == "spawn" then
-                -- struktur aslinya "!!! SPAWN LOCATIONS" > "<Nama Area>" > "SpawnLocation"
-                -- (part-nya sendiri namanya generik "SpawnLocation"), jadi nama area
-                -- diambil dari PARENT folder-nya, bukan dari nama part itu sendiri.
-                areaName = obj.Parent and obj.Parent.Name or nil
-            else
-                -- fallback lama: kalau part-nya bernama "Copper Canyon SpawnLocation"
-                areaName = obj.Name:gsub("%s*[Ss]pawn[Ll]ocation%s*$", "")
-            end
-
-            areaName = areaName and Trim(areaName) or nil
-            if areaName and areaName ~= "" then
-                table.insert(SpawnPointCache, { name = areaName, position = obj.Position })
-            end
-        end
-    end
-
-    print("[M B G DEBUG] CacheSpawnLocations: ketemu " .. #SpawnPointCache .. " spawn point.")
-    for _, sp in ipairs(SpawnPointCache) do
-        print("    [SPAWN POINT] " .. sp.name .. " @ " .. tostring(sp.position))
-    end
-end
-
--- Cari nama area terdekat dari posisi karakter player.
-local function GetNearestSpawnArea(player)
-    if #SpawnPointCache == 0 then return nil end
-    local char = player and player.Character
-    local root = char and char:FindFirstChild("HumanoidRootPart")
-    if not root then return nil end
-
-    local charPos = root.Position
-    local nearestName, nearestDist = nil, math.huge
-
-    for _, sp in ipairs(SpawnPointCache) do
-        local dist = (charPos - sp.position).Magnitude
-        if dist < nearestDist then
-            nearestDist = dist
-            nearestName = sp.name
-        end
-    end
-
-    if nearestName and nearestDist <= SPAWN_MAX_DISTANCE then
-        return nearestName
-    end
-    return nil -- terlalu jauh dari spawn manapun, gak yakin lokasinya
-end
-
 -- Ambil nilai Caught & Map dari leaderstats player (nama stat asli:
 -- Pemain / caught, dan lokasi disimpan di stat "Map").
 local function GetPlayerStatsAndLocation(player)
@@ -1220,23 +1148,18 @@ local function GetPlayerStatsAndLocation(player)
     local caughtStat = FindValueByName(ls, { "caught", "Caught" })
     if caughtStat then caught = FormatNumber(caughtStat.Value) end
 
-    -- Urutan pencarian Map: leaderstats -> seluruh descendant player -> workspace -> attribute -> NEAREST SPAWN (fallback terakhir)
+    -- Urutan pencarian Map: leaderstats -> seluruh descendant player -> workspace -> attribute.
+    -- Tidak memakai estimasi dari Spawn Point; jika data lokasi tidak tersedia, tetap N/A.
     local locStat = FindValueByName(ls, { "Map", "map", "Location", "Zone" })
         or FindValueRecursive(player, { "Map", "map", "Location", "Zone" })
         or FindPlayerValueInWorkspace(player, { "Map", "map", "Location", "Zone" })
     if locStat then
         location = tostring(locStat.Value)
     else
-        -- coba baca dari Attribute (bukan child Instance)
         local attrLoc = player:GetAttribute("Map") or player:GetAttribute("map")
             or player:GetAttribute("Location") or player:GetAttribute("Zone")
         if attrLoc ~= nil then
             location = tostring(attrLoc)
-        else
-            -- fallback terakhir -- game ini gak nge-track lokasi lewat stat,
-            -- jadi hitung sendiri dari posisi player vs SpawnLocation terdekat.
-            local nearest = GetNearestSpawnArea(player)
-            if nearest then location = nearest .. " (est.)" end
         end
     end
 
@@ -1696,7 +1619,7 @@ local function SendEventWebhook(eventData, rawText, spawnedBy)
 
     if eventData.isAnomalySpawn then
         -- Format singkat sesuai permintaan: tidak menampilkan lokasi/pulau/koordinat.
-        embedDescription = "Ada Anomaly Tear baru muncul, tetapi lokasinya cari sendiri :p"
+        embedDescription = "Ada Anomaly Tear baru muncul, tapi lokasinya cari sendiri :p"
         eventFields = {
             { name = "🌐 SERVER", value = "**" .. SERVER_NAME .. "**", inline = false },
         }
@@ -3076,7 +2999,6 @@ end
 -- ============================================================
 
 local function StartMonitoring()
-    CacheSpawnLocations() -- scan folder "!!! SPAWN LOCATIONS" sekali di awal monitoring
 
     local allPlayers = Players:GetPlayers()
     local names      = {}
