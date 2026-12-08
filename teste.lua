@@ -77,8 +77,8 @@ local SEP                        = EMOJI_SEPARATOR
 --  MEMBER LIST
 -- ============================================================
 
-local MemberList = {
     { username = "bowojan821",       display = "TALON",                id = "219002813806673930" },
+    { username = "ariefwibowooooo",  display = "TALON",                id = "219002813806673930" },
     { username = "strawvxntae",      display = "berry",                id = {"1472281518704693349", "219002813806673930"} },
     { username = "aangdul",          display = "Jiikakamulasatu",      id = "248297103971975169" },
     { username = "aangdulre",        display = "VermiOnie",            id = "248297103971975169" },
@@ -119,8 +119,15 @@ local MemberList = {
     { username = "Pacarparksungjin", display = "NIA",                  id = "1132125111508541493" },
     { username = "kakcyn",           display = "kakcyn",               id = "429815854692040717" },
     { username = "canmeee7",         display = "EL",                   id = "1070290091441934416" },
-    { username = "satzy307",         display = "NAMA",                 id = "485434514449891328" },
-    { username = "S4tzyLucu",        display = "NAMA",                 id = "485434514449891328" },
+    { username = "satzy307",         display = "Satzy",                id = "485434514449891328" },
+    { username = "S4tzyLucu",        display = "Satzy",                id = "485434514449891328" },
+    { username = "Liiya2000",        display = "UrQueen",              id = "1519718613685108806" },
+    { username = "sesreverie",       display = "LINORA",               id = "1419944094620454944" },
+    { username = "hiicyn",           display = "cyn",                  id = "429815854692040717" },
+    { username = "abadinanjayaaa",   display = "cyn",                  id = "429815854692040717" },
+    { username = "marinaarose",      display = "cyn",                  id = "429815854692040717" },
+    { username = "prettygirl_23173", display = "NIA",                  id = "1132125111508541493" },
+    { username = "sumimasen87",      display = "NIA",                  id = "1132125111508541493" },
     { username = "USERROBLOX",       display = "NAMA",                 id = "1032602143363960833" },
     { username = "USERROBLOX",       display = "NAMA",                 id = "1032602143363960833" },
     { username = "USERROBLOX",       display = "NAMA",                 id = "1032602143363960833" },
