@@ -258,10 +258,12 @@ local EventImageURL = {
     ["next"]                    = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/NEXTT.png",
     ["treasure hunt"]           = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/treasure.png",
     ["Crystal"]                 = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/crystal.png",
-    ["Dark Megalodon"]          = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/14.png",
+    ["Dark Megalodon"]          = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/megah.png",
     ["Megalodon"]               = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/34.png",
     ["Thunderzilla"]            = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/38.png",
     ["Aurora"]                  = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/99.png",
+    ["Glacial Serpent"]         = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/glaci.png",
+
 }
 
 local AutoFishDB = {}
@@ -1606,6 +1608,19 @@ end
 --  EVENT WEBHOOK SENDER
 -- ============================================================
 
+-- Nama sender dipisahkan berdasarkan kategori event. Helper yang sama
+-- dipakai untuk notifikasi mulai dan notifikasi berakhir agar konsisten.
+local function GetEventWebhookUsername(eventData)
+    if eventData.isAnomalySpawn or eventData.isAnomalyFound then
+        return "M B G ANOMALY"
+    elseif eventData.isElemental then
+        return "M B G ELEMENTAL"
+    elseif eventData.isVoyage then
+        return "M B G KAPAL"
+    end
+    return "M B G Event"
+end
+
 local function ScheduleEventEndNotification(eventData, eventStartTime)
     local endTime = eventStartTime + (60 * 60)
     local nextEventTime = eventStartTime + (3 * 60 * 60)
@@ -1617,7 +1632,7 @@ local function ScheduleEventEndNotification(eventData, eventStartTime)
         if url == "" then return end
 
         PostWebhook(url, {
-            username   = "M B G Event",
+            username   = GetEventWebhookUsername(eventData),
             avatar_url = WEBHOOK_AVATAR,
             embeds     = { BuildEmbed(
                 eventData.title:gsub("Dimulai!", "Berakhir!"),
@@ -1686,7 +1701,9 @@ local function SendEventWebhook(eventData, rawText, spawnedBy)
         }
     elseif eventData.isAnomalyFound then
         -- Notifikasi claim memakai teks asli agar username penemu tetap terlihat.
-        eventFields = {}
+        eventFields = {
+            { name = "🌐 SERVER", value = "**" .. SERVER_NAME .. "**", inline = false },
+        }
     elseif eventData.isPotionTracked then
         table.insert(eventFields, {
             name = SEP .. " Di-Spawn Oleh",
@@ -1708,7 +1725,7 @@ local function SendEventWebhook(eventData, rawText, spawnedBy)
     end
 
     PostWebhook(url, {
-        username   = "M B G Event",
+        username   = GetEventWebhookUsername(eventData),
         avatar_url = WEBHOOK_AVATAR,
         content    = contentText,
         embeds     = { BuildEmbed(
