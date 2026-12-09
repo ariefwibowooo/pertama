@@ -1621,6 +1621,18 @@ local function GetEventWebhookUsername(eventData)
     return "M B G Event"
 end
 
+-- Footer embed mengikuti kategori webhook, termasuk notifikasi event berakhir.
+local function GetEventWebhookFooter(eventData)
+    if eventData.isAnomalySpawn or eventData.isAnomalyFound then
+        return "M B G ANOMALY TEAR"
+    elseif eventData.isElemental then
+        return "M B G ELEMENTAL MONITOR"
+    elseif eventData.isVoyage then
+        return "M B G KAPAL MONITOR"
+    end
+    return "M B G EVENT MONITOR"
+end
+
 local function ScheduleEventEndNotification(eventData, eventStartTime)
     local endTime = eventStartTime + (60 * 60)
     local nextEventTime = eventStartTime + (3 * 60 * 60)
@@ -1645,7 +1657,7 @@ local function ScheduleEventEndNotification(eventData, eventStartTime)
                 },
                 nil,
                 ((eventData.isSkyWinds or eventData.isStrongerSkyWinds) and EventImageURL["KAPAL PERGI"] or EventImageURL["next"]),
-                "M B G Event Monitor",
+                GetEventWebhookFooter(eventData),
                 { name = EMOJI_EVENTTAG .. " Event Hunt Alert",
                   icon_url = WEBHOOK_AVATAR ~= "" and WEBHOOK_AVATAR or nil }
             )},
@@ -1735,7 +1747,7 @@ local function SendEventWebhook(eventData, rawText, spawnedBy)
             eventFields,
             nil,
             eventData.thumbUrl,
-            "M B G Event Monitor",
+            GetEventWebhookFooter(eventData),
             { name = EMOJI_EVENTTAG .. " Event Hunt Alert", icon_url = WEBHOOK_AVATAR ~= "" and WEBHOOK_AVATAR or nil }
         )},
     })
