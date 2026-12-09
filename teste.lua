@@ -11,7 +11,7 @@ local TweenService               = game:GetService("TweenService")
 local Workspace                  = game:GetService("Workspace")
 
 local WEBHOOK_URL                = ""
-local SERVER_NAME                = "SERVER GADISSSSS" -- Nama server cukup diubah dari sini
+local SERVER_NAME                = "GADISSSSS" -- Nama server cukup diubah dari sini
 local MAIN_DATE                  = "10 Dec 26" -- Tanggal versi/judul monitor, ubah dari sini
 local WEBHOOK_STATS              = "" -- NOTE: dipertahankan sebagai fallback URL buat "Check Player On Server"
                                       -- kalau WEBHOOK_CHECKPLAYER kosong. Embed rekap otomatis "Server Stats"
@@ -133,6 +133,7 @@ local MemberList = {
     { username = "USERROBLOX",       display = "NAMA",                 id = "1032602143363960833" },
     { username = "USERROBLOX",       display = "NAMA",                 id = "1032602143363960833" },
     { username = "USERROBLOX",       display = "NAMA",                 id = "1032602143363960833" },
+
 
 }
 
@@ -543,7 +544,7 @@ local EventHuntData = {
             "anomaly tears has opened",
         },
         title          = "🌀 Anomaly Tear Terbuka!",
-        description    = "Ada Anomaly Tear baru muncul, tetapi lokasinya cari sendiri :p",
+        description    = "Ada Anomaly Tear baru muncul, tapi lokasinya cari sendiri :p",
         color          = 9055202,
         emoji          = "🌀",
         thumbUrl       = BRAND_ICON,
@@ -751,7 +752,7 @@ local AvatarCache          = {}
 local LeaveTimers     = {}
 local PlayerStats     = {}
 local PlayerNameToId  = {}
-local SpawnPointCache = {} -- {name, position} hasil scan folder "!!! SPAWN LOCATIONS"
+local SpawnPointCache    = {} -- {name, position} hasil scan folder "!!! SPAWN LOCATIONS"
 
 -- ============================================================
 --  AFK / IDLE DETECTION (tidak ada kenaikan Caught selama 10 menit)
@@ -1140,11 +1141,7 @@ local function FindPlayerValueInWorkspace(player, names)
 end
 
 -- ============================================================
---  NEAREST SPAWN LOCATION (fallback lokasi player)
---  Game ini gak nge-track lokasi player lewat stat, jadi kita
---  hitung sendiri: cari SpawnLocation terdekat dari posisi
---  HumanoidRootPart player. Posisi character direplikasi ke semua
---  client jadi ini reliable, beda sama data privat semacam stat.
+--  SPAWN LOCATION FALLBACK (estimasi berdasarkan posisi player)
 -- ============================================================
 
 local SPAWN_FOLDER_NAME  = "!!! SPAWN LOCATIONS"
@@ -1696,7 +1693,7 @@ local function SendEventWebhook(eventData, rawText, spawnedBy)
 
     if eventData.isAnomalySpawn then
         -- Format singkat sesuai permintaan: tidak menampilkan lokasi/pulau/koordinat.
-        embedDescription = "Ada Anomaly Tear baru muncul, tetapi lokasinya cari sendiri :p"
+        embedDescription = "Ada Anomaly Tear baru muncul, tapi lokasinya cari sendiri :p"
         eventFields = {
             { name = "🌐 SERVER", value = "**" .. SERVER_NAME .. "**", inline = false },
         }
@@ -2063,6 +2060,53 @@ local function HookLabel(label, baselineOnly)
     end)
 end
 
+local function RefreshTrackedHuntBaseline(pg)
+    if not pg then return end
+
+    -- Baca ulang keadaan UI setelah PlayerGui selesai dirender. Banner tengah
+    -- tetap menjadi pemicu respawn; pemeriksaan ini hanya untuk mengetahui
+    -- apakah salah satu hunt sudah aktif sebelum monitor mulai.
+    for _, label in ipairs(pg:GetDescendants()) do
+        if label:IsA("TextLabel") or label:IsA("TextButton") then
+            local isVisible = true
+            local ancestor = label
+            while ancestor and ancestor ~= pg do
+                if ancestor:IsA("GuiObject") and not ancestor.Visible then
+                    isVisible = false
+                    break
+                end
+                ancestor = ancestor.Parent
+            end
+
+            if isVisible and not IsChatUiLabel(label) then
+                local lower = tostring(label.Text or ""):lower()
+                local isTerminal = lower:find("has ended", 1, true)
+                    or lower:find("event ended", 1, true)
+                    or lower:find("hunt ended", 1, true)
+                    or lower:find("ended", 1, true)
+                    or lower:find("expired", 1, true)
+                    or lower:find("finished", 1, true)
+                    or lower:find("completed", 1, true)
+                    or lower:find("no longer active", 1, true)
+
+                local state = LabelEventState[label]
+                if not state then
+                    state = {}
+                    LabelEventState[label] = state
+                end
+
+                for _, evData in ipairs(EventHuntData) do
+                    if evData.isPotionTracked then
+                        state[evData.title] = (not isTerminal) and MatchEventText(lower, evData) or false
+                    end
+                end
+            end
+        end
+    end
+
+    StartTrackedHuntsFromBaseline()
+end
+
 local function StartEventMonitor()
     task.spawn(function()
         local pg = Players.LocalPlayer:WaitForChild("PlayerGui", 30)
@@ -2072,8 +2116,17 @@ local function StartEventMonitor()
                 HookLabel(v, true)
             end
         end
-        -- Event yang sudah aktif saat script mulai dikirim satu kali.
-        StartTrackedHuntsFromBaseline()
+
+        -- UI event kadang baru mengisi teks setelah PlayerGui selesai dibuat.
+        -- Ulangi baseline scan beberapa kali agar hunt yang sudah aktif saat
+        -- monitor dimulai tidak terlewat. StartTrackedHunt mencegah duplikasi.
+        RefreshTrackedHuntBaseline(pg)
+        for _, delaySeconds in ipairs({ 1, 2, 3 }) do
+            task.wait(delaySeconds)
+            if not SCRIPT_ACTIVE then return end
+            RefreshTrackedHuntBaseline(pg)
+        end
+
         pg.DescendantAdded:Connect(function(v)
             if v:IsA("TextLabel") or v:IsA("TextButton") then
                 task.wait(0)
@@ -3076,7 +3129,7 @@ end
 -- ============================================================
 
 local function StartMonitoring()
-    CacheSpawnLocations() -- scan folder "!!! SPAWN LOCATIONS" sekali di awal monitoring
+    CacheSpawnLocations() -- scan folder "!!! SPAWN LOCATIONS" sebelum Check Player dikirim
 
     local allPlayers = Players:GetPlayers()
     local names      = {}
