@@ -1612,25 +1612,25 @@ end
 -- dipakai untuk notifikasi mulai dan notifikasi berakhir agar konsisten.
 local function GetEventWebhookUsername(eventData)
     if eventData.isAnomalySpawn or eventData.isAnomalyFound then
-        return "M B G ANOMALY"
+        return "M B G    ANOMALY"
     elseif eventData.isElemental then
-        return "M B G ELEMENTAL"
+        return "M B G    ELEMENTAL"
     elseif eventData.isVoyage then
-        return "M B G KAPAL"
+        return "M B G    KAPAL"
     end
-    return "M B G Event"
+    return "M B G    EVENT"
 end
 
 -- Footer embed mengikuti kategori webhook, termasuk notifikasi event berakhir.
 local function GetEventWebhookFooter(eventData)
     if eventData.isAnomalySpawn or eventData.isAnomalyFound then
-        return "M B G ANOMALY TEAR"
+        return "M B G    ANOMALY TEAR"
     elseif eventData.isElemental then
-        return "M B G ELEMENTAL MONITOR"
+        return "M B G    ELEMENTAL MONITOR"
     elseif eventData.isVoyage then
-        return "M B G KAPAL MONITOR"
+        return "M B G    KAPAL MONITOR"
     end
-    return "M B G EVENT MONITOR"
+    return "M B G    EVENT MONITOR"
 end
 
 local function ScheduleEventEndNotification(eventData, eventStartTime)
@@ -3038,7 +3038,7 @@ local function SendElementalBalancerWebhook(isBalanced, fire, frozen, storm)
     )
 
     PostWebhook(url, {
-        username = "M B G Elemental Balancer",
+        username = "M B G    Balancer",
         avatar_url = WEBHOOK_AVATAR,
         embeds = {
             BuildEmbed(
@@ -3079,7 +3079,7 @@ local function SendElementalBalancerWebhook(isBalanced, fire, frozen, storm)
                 },
                 nil,
                 GetFishImageURL("OVERLORD HYDRA"),
-                "M B G Elemental Balancer",
+                "M B G    Balancer",
                 nil,
                 false
             ),
