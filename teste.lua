@@ -135,7 +135,6 @@ local MemberList = {
     { username = "USERROBLOX",       display = "NAMA",                 id = "1032602143363960833" },
 
 
-
 }
 
 -- ============================================================
@@ -649,7 +648,9 @@ local EventHuntData = {
             "sky winds.",
             "sky winds?",
             "sky winds has started",
+            "sky winds has started!",
             "sky winds is active",
+            "sky winds is active!",
         },
         title        = "🌤️ Sky Winds Dimulai!",
         description  = "Boosts luck and mutations chance at the Voyage event",
@@ -1611,13 +1612,25 @@ end
 -- dipakai untuk notifikasi mulai dan notifikasi berakhir agar konsisten.
 local function GetEventWebhookUsername(eventData)
     if eventData.isAnomalySpawn or eventData.isAnomalyFound then
-        return "M B G ANOMALY"
+        return "M B G    ANOMALY"
     elseif eventData.isElemental then
-        return "M B G ELEMENTAL"
+        return "M B G    ELEMENTAL"
     elseif eventData.isVoyage then
-        return "M B G KAPAL"
+        return "M B G    KAPAL"
     end
-    return "M B G Event"
+    return "M B G    EVENT"
+end
+
+-- Footer embed mengikuti kategori webhook, termasuk notifikasi event berakhir.
+local function GetEventWebhookFooter(eventData)
+    if eventData.isAnomalySpawn or eventData.isAnomalyFound then
+        return "M B G    ANOMALY TEAR"
+    elseif eventData.isElemental then
+        return "M B G    ELEMENTAL MONITOR"
+    elseif eventData.isVoyage then
+        return "M B G    KAPAL MONITOR"
+    end
+    return "M B G    EVENT MONITOR"
 end
 
 local function ScheduleEventEndNotification(eventData, eventStartTime)
@@ -1644,7 +1657,7 @@ local function ScheduleEventEndNotification(eventData, eventStartTime)
                 },
                 nil,
                 ((eventData.isSkyWinds or eventData.isStrongerSkyWinds) and EventImageURL["KAPAL PERGI"] or EventImageURL["next"]),
-                "M B G Event Monitor",
+                GetEventWebhookFooter(eventData),
                 { name = EMOJI_EVENTTAG .. " Event Hunt Alert",
                   icon_url = WEBHOOK_AVATAR ~= "" and WEBHOOK_AVATAR or nil }
             )},
@@ -1734,7 +1747,7 @@ local function SendEventWebhook(eventData, rawText, spawnedBy)
             eventFields,
             nil,
             eventData.thumbUrl,
-            "M B G Event Monitor",
+            GetEventWebhookFooter(eventData),
             { name = EMOJI_EVENTTAG .. " Event Hunt Alert", icon_url = WEBHOOK_AVATAR ~= "" and WEBHOOK_AVATAR or nil }
         )},
     })
@@ -1801,6 +1814,9 @@ local PendingHuntPotionAt = {}
 local PendingHuntSpawnToken = {}
 local HuntSpawnGeneration = {}
 local HUNT_POTION_VALIDATION_DELAY = 15
+local ELEMENTAL_TRIGGER_GUARD_SECONDS = 8
+local LastElementalTriggerAt = 0
+local LastElementalTriggerTitle = nil
 
 local function MatchEventText(lower, evData)
     if evData.isSkyWinds and lower:find("stronger sky winds", 1, true) then
@@ -1813,16 +1829,9 @@ local function MatchEventText(lower, evData)
             end
         end
     end
-    if evData.isElemental then
-        local eventName = nil
-        local titleLower = evData.title:lower()
-        if titleLower:find("storm", 1, true) then eventName = "storm"
-        elseif titleLower:find("blizzard", 1, true) then eventName = "blizzard"
-        elseif titleLower:find("volcano", 1, true) then eventName = "volcano" end
-        if eventName and lower:find(eventName, 1, true) and lower:find("elemental", 1, true) then
-            return true
-        end
-    end
+    -- Elemental hanya cocok melalui frasa spesifik di textTriggers.
+    -- Fallback nama unsur + kata "elemental" dihapus agar satu label gabungan
+    -- tidak bisa memicu beberapa jenis Elemental sekaligus.
     return false
 end
 
@@ -1869,18 +1878,10 @@ local function StartTrackedHunt(evData)
 end
 
 local function StartTrackedHuntsFromBaseline()
-    -- Saat script mulai, label yang sudah menampilkan hunt dianggap kondisi
-    -- awal aktif dan cukup mengirim satu webhook untuk masing-masing hunt.
-    for _, evData in ipairs(EventHuntData) do
-        if evData.isPotionTracked and not TrackedHuntActive[evData.title] then
-            for _, state in pairs(LabelEventState) do
-                if state[evData.title] then
-                    StartTrackedHunt(evData)
-                    break
-                end
-            end
-        end
-    end
+    -- Teks PlayerGui yang sudah ada saat monitoring dimulai bukan bukti
+    -- bahwa hunt masih aktif. Hindari false gratis dari banner lama/stale.
+    -- Status hunt saat monitor mulai perlu dikonfirmasi melalui indikator
+    -- Workspace (Props/radar/logo), bukan dari sisa teks UI.
 end
 
 local function MarkTrackedHuntCatch(fishName)
@@ -1965,8 +1966,21 @@ local function ProcessEventText(text, label)
             local isCharybdis = evData.title:lower():find("charybdis", 1, true) ~= nil
             local now = os.time()
             local cooldownSeconds = tonumber(evData.customCooldown) or EVENT_COOLDOWN_SECONDS
-            if isCharybdis or (now - (EventCooldown[evData.title] or 0)) >= cooldownSeconds then
+            local elementalCollision = false
+
+            if evData.isElemental then
+                elementalCollision = LastElementalTriggerTitle ~= nil
+                    and LastElementalTriggerTitle ~= evData.title
+                    and (now - LastElementalTriggerAt) < ELEMENTAL_TRIGGER_GUARD_SECONDS
+            end
+
+            if not elementalCollision
+                and (isCharybdis or (now - (EventCooldown[evData.title] or 0)) >= cooldownSeconds) then
                 if not isCharybdis then EventCooldown[evData.title] = now end
+                if evData.isElemental then
+                    LastElementalTriggerAt = now
+                    LastElementalTriggerTitle = evData.title
+                end
                 SendEventWebhook(evData, text)
             end
         end
@@ -2064,9 +2078,10 @@ end
 local function RefreshTrackedHuntBaseline(pg)
     if not pg then return end
 
-    -- Baca ulang keadaan UI setelah PlayerGui selesai dirender. Banner tengah
-    -- tetap menjadi pemicu respawn; pemeriksaan ini hanya untuk mengetahui
-    -- apakah salah satu hunt sudah aktif sebelum monitor mulai.
+    -- Baca ulang label untuk menyelaraskan edge-state UI. Teks PlayerGui yang
+    -- tersisa tidak dipakai sebagai bukti hunt aktif; banner baru tetap menjadi
+    -- pemicu spawn. Status hunt saat monitor mulai perlu dikonfirmasi melalui
+    -- indikator Workspace (Props/radar/logo).
     for _, label in ipairs(pg:GetDescendants()) do
         if label:IsA("TextLabel") or label:IsA("TextButton") then
             local isVisible = true
@@ -3023,7 +3038,7 @@ local function SendElementalBalancerWebhook(isBalanced, fire, frozen, storm)
     )
 
     PostWebhook(url, {
-        username = "M B G Elemental Balancer",
+        username = "M B G    Balancer",
         avatar_url = WEBHOOK_AVATAR,
         embeds = {
             BuildEmbed(
@@ -3064,7 +3079,7 @@ local function SendElementalBalancerWebhook(isBalanced, fire, frozen, storm)
                 },
                 nil,
                 GetFishImageURL("OVERLORD HYDRA"),
-                "M B G Elemental Balancer",
+                "M B G    Balancer",
                 nil,
                 false
             ),
