@@ -12,7 +12,7 @@ local Workspace                  = game:GetService("Workspace")
 
 local WEBHOOK_URL                = ""
 local SERVER_NAME                = "BANG DULLL" -- Nama server cukup diubah dari sini
-local MAIN_DATE                  = "10 Dec 26" -- Tanggal versi/judul monitor, ubah dari sini
+local MAIN_DATE                  = "11 Dec 26" -- Tanggal versi/judul monitor, ubah dari sini
 local WEBHOOK_STATS              = "" -- NOTE: dipertahankan sebagai fallback URL buat "Check Player On Server"
                                       -- kalau WEBHOOK_CHECKPLAYER kosong. Embed rekap otomatis "Server Stats"
                                       -- yang dulu numpang di sini SUDAH DIHAPUS sesuai request.
@@ -1612,25 +1612,25 @@ end
 -- dipakai untuk notifikasi mulai dan notifikasi berakhir agar konsisten.
 local function GetEventWebhookUsername(eventData)
     if eventData.isAnomalySpawn or eventData.isAnomalyFound then
-        return "M B G    ANOMALY"
+        return "M B G ANOMALY"
     elseif eventData.isElemental then
-        return "M B G    ELEMENTAL"
+        return "M B G ELEMENTAL"
     elseif eventData.isVoyage then
-        return "M B G    KAPAL"
+        return "M B G KAPAL"
     end
-    return "M B G    EVENT"
+    return "M B G Event"
 end
 
 -- Footer embed mengikuti kategori webhook, termasuk notifikasi event berakhir.
 local function GetEventWebhookFooter(eventData)
     if eventData.isAnomalySpawn or eventData.isAnomalyFound then
-        return "M B G    ANOMALY TEAR"
+        return "M B G ANOMALY TEAR"
     elseif eventData.isElemental then
-        return "M B G    ELEMENTAL MONITOR"
+        return "M B G ELEMENTAL MONITOR"
     elseif eventData.isVoyage then
-        return "M B G    KAPAL MONITOR"
+        return "M B G KAPAL MONITOR"
     end
-    return "M B G    EVENT MONITOR"
+    return "M B G EVENT MONITOR"
 end
 
 local function ScheduleEventEndNotification(eventData, eventStartTime)
@@ -1809,6 +1809,7 @@ end
 local _hookedLabels = setmetatable({}, { __mode = "k" })
 local LabelEventState = setmetatable({}, { __mode = "k" })
 local TrackedHuntActive = {}
+local TrackedHuntWorkspaceState = { darkmega = false, glacial = false }
 local PendingHuntPotionOwner = {}
 local PendingHuntPotionAt = {}
 local PendingHuntSpawnToken = {}
@@ -1877,11 +1878,105 @@ local function StartTrackedHunt(evData)
     task.spawn(SendTrackedHuntSpawn, evData, token)
 end
 
+local function GetTrackedHuntData(key)
+    for _, evData in ipairs(EventHuntData) do
+        if evData.isPotionTracked and evData.potionKind == key then return evData end
+    end
+    return nil
+end
+
+local function StartTrackedHuntAsFree(evData)
+    if not SCRIPT_ACTIVE or not EVENT_NOTIF_ENABLED or not evData or not evData.isPotionTracked then return end
+    local title = evData.title
+    if TrackedHuntActive[title] then return end
+    TrackedHuntActive[title] = true
+    HuntSpawnGeneration[title] = (HuntSpawnGeneration[title] or 0) + 1
+    PendingHuntSpawnToken[title] = nil
+    PendingHuntPotionOwner[evData.potionKind] = nil
+    PendingHuntPotionAt[evData.potionKind] = nil
+    SendEventWebhook(evData, nil, "GRATIS DARI TALON")
+end
+
+local function IsDarkMegalodonHuntPresent()
+    local props = workspace:FindFirstChild("Props")
+    local hunt = props and props:FindFirstChild("Dark Megalodon Hunt")
+    if not hunt then return false end
+    local ok, color = pcall(function() return hunt.Color end)
+    return ok and color ~= nil
+end
+
+local function IsGlacialSerpentHuntPresent()
+    local children = workspace:GetChildren()
+    -- Indeks 34 adalah petunjuk struktur saat ini; cari juga berdasarkan nama
+    -- agar tetap berfungsi bila urutan GetChildren berubah.
+    local indexed = children[34]
+    if indexed and indexed:FindFirstChild("Glacial Serpent Hunt") then return true end
+    for _, child in ipairs(children) do
+        if child ~= indexed and child:FindFirstChild("Glacial Serpent Hunt") then return true end
+    end
+    return false
+end
+
 local function StartTrackedHuntsFromBaseline()
-    -- Teks PlayerGui yang sudah ada saat monitoring dimulai bukan bukti
-    -- bahwa hunt masih aktif. Hindari false gratis dari banner lama/stale.
-    -- Status hunt saat monitor mulai perlu dikonfirmasi melalui indikator
-    -- Workspace (Props/radar/logo), bukan dari sisa teks UI.
+    -- Objek yang sudah ada ketika monitor mulai berarti hunt sudah berlangsung
+    -- sebelum monitoring: atribusikan sebagai GRATIS DARI TALON.
+    if IsDarkMegalodonHuntPresent() then StartTrackedHuntAsFree(GetTrackedHuntData("darkmega")) end
+    if IsGlacialSerpentHuntPresent() then StartTrackedHuntAsFree(GetTrackedHuntData("glacial")) end
+
+    -- Fallback bila banner UI aktif ada tetapi objek Workspace belum direplikasi.
+    for _, evData in ipairs(EventHuntData) do
+        if evData.isPotionTracked and not TrackedHuntActive[evData.title] then
+            for _, state in pairs(LabelEventState) do
+                if state[evData.title] then StartTrackedHunt(evData); break end
+            end
+        end
+    end
+end
+
+local function HandleTrackedHuntWorkspaceChange()
+    if not SCRIPT_ACTIVE or not EVENT_NOTIF_ENABLED then return end
+
+    local current = {
+        darkmega = IsDarkMegalodonHuntPresent(),
+        glacial = IsGlacialSerpentHuntPresent(),
+    }
+    for _, key in ipairs({ "darkmega", "glacial" }) do
+        local evData = GetTrackedHuntData(key)
+        if not evData then continue end
+
+        local wasPresent = TrackedHuntWorkspaceState[key] == true
+        if current[key] and not wasPresent then
+            -- Objek baru muncul setelah monitoring: tunggu UI/pesan sistem potion
+            -- agar nama peminum sempat tercatat sebelum webhook dikirim.
+            StartTrackedHunt(evData)
+        elseif not current[key] and wasPresent then
+            -- Objek hilang: buka kembali status untuk siklus hunt berikutnya.
+            TrackedHuntActive[evData.title] = false
+            HuntSpawnGeneration[evData.title] = (HuntSpawnGeneration[evData.title] or 0) + 1
+            PendingHuntSpawnToken[evData.title] = nil
+            PendingHuntPotionOwner[key] = nil
+            PendingHuntPotionAt[key] = nil
+        end
+        TrackedHuntWorkspaceState[key] = current[key]
+    end
+end
+
+local function StartTrackedHuntWorkspaceMonitor()
+    -- Satu kali scan saat monitoring dimulai. Tidak ada loop polling.
+    TrackedHuntWorkspaceState = {
+        darkmega = IsDarkMegalodonHuntPresent(),
+        glacial = IsGlacialSerpentHuntPresent(),
+    }
+    StartTrackedHuntsFromBaseline()
+
+    -- Setelah baseline, gunakan event Roblox agar hanya bereaksi saat objek
+    -- Workspace ditambahkan/dihapus; tidak memindai Workspace tiap detik.
+    workspace.DescendantAdded:Connect(function()
+        task.defer(HandleTrackedHuntWorkspaceChange)
+    end)
+    workspace.DescendantRemoving:Connect(function()
+        task.defer(HandleTrackedHuntWorkspaceChange)
+    end)
 end
 
 local function MarkTrackedHuntCatch(fishName)
@@ -2119,8 +2214,6 @@ local function RefreshTrackedHuntBaseline(pg)
             end
         end
     end
-
-    StartTrackedHuntsFromBaseline()
 end
 
 local function StartEventMonitor()
@@ -2137,6 +2230,8 @@ local function StartEventMonitor()
         -- Ulangi baseline scan beberapa kali agar hunt yang sudah aktif saat
         -- monitor dimulai tidak terlewat. StartTrackedHunt mencegah duplikasi.
         RefreshTrackedHuntBaseline(pg)
+        StartTrackedHuntsFromBaseline()
+        StartTrackedHuntWorkspaceMonitor()
         for _, delaySeconds in ipairs({ 1, 2, 3 }) do
             task.wait(delaySeconds)
             if not SCRIPT_ACTIVE then return end
@@ -3038,7 +3133,7 @@ local function SendElementalBalancerWebhook(isBalanced, fire, frozen, storm)
     )
 
     PostWebhook(url, {
-        username = "M B G    Balancer",
+        username = "M B G Elemental Balancer",
         avatar_url = WEBHOOK_AVATAR,
         embeds = {
             BuildEmbed(
@@ -3079,7 +3174,7 @@ local function SendElementalBalancerWebhook(isBalanced, fire, frozen, storm)
                 },
                 nil,
                 GetFishImageURL("OVERLORD HYDRA"),
-                "M B G    Balancer",
+                "M B G Elemental Balancer",
                 nil,
                 false
             ),
