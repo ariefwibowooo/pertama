@@ -12,7 +12,7 @@ local Workspace                  = game:GetService("Workspace")
 
 local WEBHOOK_URL                = ""
 local SERVER_NAME                = "BANG DULLL" -- Nama server cukup diubah dari sini
-local MAIN_DATE                  = "11 Dec 26" -- Tanggal versi/judul monitor, ubah dari sini
+local MAIN_DATE                  = "12 Dec 26" -- Tanggal versi/judul monitor, ubah dari sini
 local WEBHOOK_STATS              = "" -- NOTE: dipertahankan sebagai fallback URL buat "Check Player On Server"
                                       -- kalau WEBHOOK_CHECKPLAYER kosong. Embed rekap otomatis "Server Stats"
                                       -- yang dulu numpang di sini SUDAH DIHAPUS sesuai request.
@@ -265,6 +265,7 @@ local EventImageURL = {
     ["Thunderzilla"]            = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/38.png",
     ["Aurora"]                  = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/99.png",
     ["Glacial Serpent"]         = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/glaci.png",
+    ["Gingerbread"]             = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/Ginger.png",
 
 }
 
@@ -535,6 +536,31 @@ end
 --  ditambahkan dengan tracking status aktif/berakhir dan sumber spawn.
 -- ============================================================
 
+-- Ambil nama, deskripsi, dan durasi Gingerbread langsung dari module game.
+-- Fallback menjaga monitor tetap berjalan bila module belum direplikasi.
+local GingerbreadClockConfig = nil
+do
+    local sharedFolder = ReplicatedStorage:FindFirstChild("Shared")
+    local clockModule = sharedFolder and sharedFolder:FindFirstChild("GingerbreadClock")
+    if clockModule and clockModule:IsA("ModuleScript") then
+        local ok, result = pcall(require, clockModule)
+        if ok and type(result) == "table" then
+            GingerbreadClockConfig = result
+        end
+    end
+end
+
+local GINGERBREAD_EVENT_NAME = tostring(
+    GingerbreadClockConfig and GingerbreadClockConfig.EventName or "Gingerbread"
+)
+local GINGERBREAD_EVENT_DURATION = tonumber(
+    GingerbreadClockConfig and GingerbreadClockConfig.ActiveSeconds
+)
+local GINGERBREAD_EVENT_DESCRIPTION = tostring(
+    GingerbreadClockConfig and GingerbreadClockConfig.Description
+        or "Gingerbread mutation & luck boost at Christmas Island"
+)
+
 local EventHuntData = {
     {
         textTriggers = {
@@ -621,6 +647,20 @@ local EventHuntData = {
         thumbUrl     = EventImageURL["Dark Megalodon"],
         isPotionTracked = true,
         potionKind   = "darkmega",
+    },
+    {
+        -- Gingerbread: pemicu dibaca dari UI event yang dipantau ProcessEventText.
+        textTriggers = {
+            string.lower(GINGERBREAD_EVENT_NAME),
+            "gingerbread event",
+        },
+        title          = "🍪 " .. GINGERBREAD_EVENT_NAME .. " Event Dimulai!",
+        description    = GINGERBREAD_EVENT_DESCRIPTION,
+        color          = 12875854,
+        emoji          = "🍪",
+        thumbUrl       = EventImageURL["Gingerbread"],
+        isChristmas    = true,
+        durationSeconds = GINGERBREAD_EVENT_DURATION,
     },
     {
         textTriggers = {
@@ -1514,7 +1554,7 @@ local function SendMonitorStoppedWebhook()
     PostWebhook(url, {
         username   = "SERVER " .. SERVER_NAME,
         avatar_url = WEBHOOK_AVATAR,
-        embeds     = { { title = "🔴 WEBHOOK SERVER " .. SERVER_NAME .. " off dulu, silahkan cek akun masing masing" } },
+        embeds     = { { title = "🔴 WEBHOOK SERVER " .. SERVER_NAME .. " OFF dulu, silahkan cek akun masing masing" } },
     }, true)
 end
 
@@ -1617,24 +1657,20 @@ local function GetEventWebhookUsername(eventData)
         return "M B G ELEMENTAL"
     elseif eventData.isVoyage then
         return "M B G KAPAL"
+    elseif eventData.isChristmas then
+        return "M B G Christmas"
     end
-    return "M B G Event"
+    return "MBG EVENT Monitor"
 end
 
--- Footer embed mengikuti kategori webhook, termasuk notifikasi event berakhir.
+-- Semua webhook event memakai footer event yang sama.
 local function GetEventWebhookFooter(eventData)
-    if eventData.isAnomalySpawn or eventData.isAnomalyFound then
-        return "M B G ANOMALY TEAR"
-    elseif eventData.isElemental then
-        return "M B G ELEMENTAL MONITOR"
-    elseif eventData.isVoyage then
-        return "M B G KAPAL MONITOR"
-    end
-    return "M B G EVENT MONITOR"
+    return "M B G EVENT Monitor"
 end
 
 local function ScheduleEventEndNotification(eventData, eventStartTime)
-    local endTime = eventStartTime + (60 * 60)
+    local activeDuration = tonumber(eventData.durationSeconds) or (60 * 60)
+    local endTime = eventStartTime + activeDuration
     local nextEventTime = eventStartTime + (3 * 60 * 60)
 
     task.delay(math.max(0, endTime - os.time()), function()
@@ -1643,20 +1679,41 @@ local function ScheduleEventEndNotification(eventData, eventStartTime)
         local url = (WEBHOOK_EVENT ~= "") and WEBHOOK_EVENT or WEBHOOK_URL
         if url == "" then return end
 
+        local endDescription
+        local endFields = {
+            { name = SEP .. " Status", value = "**SELESAI**", inline = true },
+        }
+
+        if eventData.isChristmas then
+            endDescription = "🎄 Gingerbread Event telah berakhir."
+            table.insert(endFields, {
+                name = SEP .. " Berakhir Pada",
+                value = "<t:" .. tostring(endTime) .. ":t>",
+                inline = true,
+            })
+        else
+            endDescription = eventData.isVoyage
+                and "📢 PINDAH WOIIII !!!!!!"
+                or "⏰ Udah sejam lee, pikirkan secara logika next elemental event yang muncul"
+            table.insert(endFields, {
+                name = SEP .. (eventData.isVoyage and " Next Voyage" or " Next Event"),
+                value = "<t:" .. tostring(nextEventTime) .. ":t> • <t:" .. tostring(nextEventTime) .. ":R>",
+                inline = true,
+            })
+        end
+
         PostWebhook(url, {
             username   = GetEventWebhookUsername(eventData),
             avatar_url = WEBHOOK_AVATAR,
             embeds     = { BuildEmbed(
                 eventData.title:gsub("Dimulai!", "Berakhir!"),
-                eventData.isVoyage and "📢 PINDAH WOIIII !!!!!!" or "⏰ Udah sejam lee, pikirkan secara logika next elemental event yang muncul",
+                endDescription,
                 2303786,
-                {
-                    { name = SEP .. " Status", value = "**SELESAI**", inline = true },
-                    { name = SEP .. (eventData.isVoyage and " Next Voyage" or " Next Event"),
-                      value = "<t:" .. tostring(nextEventTime) .. ":t> • <t:" .. tostring(nextEventTime) .. ":R>", inline = true },
-                },
+                endFields,
                 nil,
-                ((eventData.isSkyWinds or eventData.isStrongerSkyWinds) and EventImageURL["KAPAL PERGI"] or EventImageURL["next"]),
+                eventData.isChristmas and EventImageURL["Gingerbread"]
+                    or ((eventData.isSkyWinds or eventData.isStrongerSkyWinds)
+                        and EventImageURL["KAPAL PERGI"] or EventImageURL["next"]),
                 GetEventWebhookFooter(eventData),
                 { name = EMOJI_EVENTTAG .. " Event Hunt Alert",
                   icon_url = WEBHOOK_AVATAR ~= "" and WEBHOOK_AVATAR or nil }
@@ -1723,12 +1780,13 @@ local function SendEventWebhook(eventData, rawText, spawnedBy)
             inline = false,
         })
     else
-        table.insert(eventFields, { name = SEP .. " Berakhir Pada", value = "<t:" .. tostring(os.time() + 3600) .. ":R>", inline = true })
+        local activeDuration = tonumber(eventData.durationSeconds) or (60 * 60)
+        table.insert(eventFields, { name = SEP .. " Berakhir Pada", value = "<t:" .. tostring(os.time() + activeDuration) .. ":R>", inline = true })
     end
 
     -- Patokan waktu = saat script pertama kali menemukan event.
     local eventStartTime = os.time()
-    local endTime = eventStartTime + (60 * 60)
+    local endTime = eventStartTime + (tonumber(eventData.durationSeconds) or (60 * 60))
 
     local isCharybdis = (eventData.title == "🌪️ Charybdis Boss Dimulai!")
     local contentText = nil
@@ -1752,7 +1810,7 @@ local function SendEventWebhook(eventData, rawText, spawnedBy)
         )},
     })
 
-    if eventData.isElemental or eventData.isVoyage then
+    if eventData.isElemental or eventData.isVoyage or eventData.isChristmas then
         ScheduleEventEndNotification(eventData, eventStartTime)
     end
 end
