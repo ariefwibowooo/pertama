@@ -12,7 +12,7 @@ local Workspace                  = game:GetService("Workspace")
 
 local WEBHOOK_URL                = ""
 local SERVER_NAME                = "BANG DULLL" -- Nama server cukup diubah dari sini
-local MAIN_DATE                  = "12 Dec 26" -- Tanggal versi/judul monitor, ubah dari sini
+local MAIN_DATE                  = "13 Dec 26" -- Tanggal versi/judul monitor, ubah dari sini
 local WEBHOOK_STATS              = "" -- NOTE: dipertahankan sebagai fallback URL buat "Check Player On Server"
                                       -- kalau WEBHOOK_CHECKPLAYER kosong. Embed rekap otomatis "Server Stats"
                                       -- yang dulu numpang di sini SUDAH DIHAPUS sesuai request.
@@ -1663,15 +1663,31 @@ local function GetEventWebhookUsername(eventData)
     return "MBG EVENT Monitor"
 end
 
--- Semua webhook event memakai footer event yang sama.
+-- Footer dipisahkan berdasarkan kategori event.
+-- Helper yang sama dipakai untuk webhook mulai dan berakhir.
 local function GetEventWebhookFooter(eventData)
+    if eventData.isAnomalySpawn or eventData.isAnomalyFound then
+        return "M B G ANOMALY TEAR"
+    elseif eventData.isElemental then
+        return "M B G Elemental"
+    elseif eventData.isVoyage then
+        return "M B G Kapal"
+    elseif eventData.isChristmas then
+        return "M B G Christmas"
+    end
+
     return "M B G EVENT Monitor"
 end
 
 local function ScheduleEventEndNotification(eventData, eventStartTime)
     local activeDuration = tonumber(eventData.durationSeconds) or (60 * 60)
     local endTime = eventStartTime + activeDuration
-    local nextEventTime = eventStartTime + (3 * 60 * 60)
+
+    -- Gingerbread berulang setiap 4 jam dihitung dari waktu mulai event.
+    -- Event lain tetap memakai perhitungan lama (3 jam).
+    local nextEventTime = eventStartTime + (
+        eventData.isChristmas and (4 * 60 * 60) or (3 * 60 * 60)
+    )
 
     task.delay(math.max(0, endTime - os.time()), function()
         if not SCRIPT_ACTIVE then return end
@@ -1685,10 +1701,15 @@ local function ScheduleEventEndNotification(eventData, eventStartTime)
         }
 
         if eventData.isChristmas then
-            endDescription = "🎄 Gingerbread Event telah berakhir."
+            endDescription = "🎄 Gingerbread Event telah berakhir. Event berikutnya diperkirakan muncul 4 jam setelah event dimulai."
             table.insert(endFields, {
                 name = SEP .. " Berakhir Pada",
                 value = "<t:" .. tostring(endTime) .. ":t>",
+                inline = true,
+            })
+            table.insert(endFields, {
+                name = SEP .. " Gingerbread Berikutnya",
+                value = "<t:" .. tostring(nextEventTime) .. ":t> • <t:" .. tostring(nextEventTime) .. ":R>",
                 inline = true,
             })
         else
