@@ -12,7 +12,7 @@ local Workspace                  = game:GetService("Workspace")
 
 local WEBHOOK_URL                = ""
 local SERVER_NAME                = "GADISSSSS" -- Nama server cukup diubah dari sini
-local MAIN_DATE                  = "13 Dec 26" -- Tanggal versi/judul monitor, ubah dari sini
+local MAIN_DATE                  = "16 Dec 26" -- Tanggal versi/judul monitor, ubah dari sini
 local WEBHOOK_STATS              = "" -- NOTE: dipertahankan sebagai fallback URL buat "Check Player On Server"
                                       -- kalau WEBHOOK_CHECKPLAYER kosong. Embed rekap otomatis "Server Stats"
                                       -- yang dulu numpang di sini SUDAH DIHAPUS sesuai request.
@@ -1566,16 +1566,22 @@ local function SendFishWebhook(title, description, color, fields, imageUrl, thum
     for _, v in ipairs(fields) do table.insert(f, v) end
 
     local embed = BuildEmbed(title, description, color, f, imageUrl, thumbUrl)
-    -- Tambahkan teks promosi hanya pada webhook Secret dan Forgotten.
-    -- Footer bawaan beserta tanggal/waktu tetap dipertahankan.
+    -- Promosi Joki SHARD ditampilkan di bawah field Chance, bukan di footer.
+    -- Spacer field memberi jarak; heading ## memakai format Markdown Discord.
+    -- Footer MBG dan tanggal/jam tetap utuh di posisi paling bawah.
     if title == (EMOJI_FORGOTTEN .. " Forgotten Tier Detected!")
         or title == (EMOJI_NOTIF .. " Secret Fish Detected!") then
-        embed.footer = embed.footer or {}
-        embed.footer.text = (embed.footer.text or "")
-            .. "\nJoki SHARD 50k/pcs order di @ariefwibowooo"
-        -- Hilangkan timestamp Discord agar tidak muncul tulisan "•Today at ...".
-        -- Tanggal dan jam tetap tampil di teks footer yang dibuat BuildEmbed().
-        embed.timestamp = nil
+        -- Spacer lebih tinggi agar promosi tidak dempet dengan field Chance.
+        table.insert(embed.fields, {
+            name = "ㅤ",
+            value = "ㅤ\nㅤ",
+            inline = false,
+        })
+        table.insert(embed.fields, {
+            name = "<:TALON:1555710652029599894> ㅤ**Joki SHARD 50k/pcs** ㅤ<:TALON:1555710652029599894>\n**order di @ariefwibowooo**",
+            value = "ㅤ",
+            inline = false,
+        })
     end
 
     PostWebhook(url, {
