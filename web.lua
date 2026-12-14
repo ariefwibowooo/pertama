@@ -1573,7 +1573,7 @@ local function SendFishWebhook(title, description, color, fields, imageUrl, thum
         or title == (EMOJI_NOTIF .. " Secret Fish Detected!") then
         table.insert(embed.fields, { name = "​", value = "​", inline = false })
         table.insert(embed.fields, {
-            name = "## Joki SHARD 50k/pcs order di @ariefwibowooo",
+            name = "**Joki SHARD 50k/pcs order di @ariefwibowooo**",
             value = "​",
             inline = false,
         })
