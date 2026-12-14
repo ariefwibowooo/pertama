@@ -12,7 +12,7 @@ local Workspace                  = game:GetService("Workspace")
 
 local WEBHOOK_URL                = ""
 local SERVER_NAME                = "BANG DULLL" -- Nama server cukup diubah dari sini
-local MAIN_DATE                  = "14 Dec 26" -- Tanggal versi/judul monitor, ubah dari sini
+local MAIN_DATE                  = "13 Dec 26" -- Tanggal versi/judul monitor, ubah dari sini
 local WEBHOOK_STATS              = "" -- NOTE: dipertahankan sebagai fallback URL buat "Check Player On Server"
                                       -- kalau WEBHOOK_CHECKPLAYER kosong. Embed rekap otomatis "Server Stats"
                                       -- yang dulu numpang di sini SUDAH DIHAPUS sesuai request.
@@ -1572,7 +1572,7 @@ local function SendFishWebhook(title, description, color, fields, imageUrl, thum
         or title == (EMOJI_NOTIF .. " Secret Fish Detected!") then
         embed.footer = embed.footer or {}
         embed.footer.text = (embed.footer.text or "")
-            .. "\n\nJoki SHARD 50k/pcs order di @ariefwibowooo"
+            .. "\n\n𝐉𝐨𝐤𝐢 𝐒𝐇𝐀𝐑𝐃 𝟓𝟎𝐤/𝐩𝐜𝐬 𝐨𝐫𝐝𝐞𝐫 𝐝𝐢 @𝐚𝐫𝐢𝐞𝐟𝐰𝐢𝐛𝐨𝐰𝐨𝐨𝐨"
         -- Hilangkan timestamp Discord agar tidak muncul tulisan "•Today at ...".
         -- Tanggal dan jam tetap tampil di teks footer yang dibuat BuildEmbed().
         embed.timestamp = nil
