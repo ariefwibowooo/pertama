@@ -1572,7 +1572,7 @@ local function SendFishWebhook(title, description, color, fields, imageUrl, thum
         or title == (EMOJI_NOTIF .. " Secret Fish Detected!") then
         embed.footer = embed.footer or {}
         embed.footer.text = (embed.footer.text or "")
-            .. "\nYoutube Premium & Aplikasi Premium lainnya bisa order di @ariefwibowooo"
+            .. "\nJoki SHARD 50k/pcs order di @ariefwibowooo"
         -- Hilangkan timestamp Discord agar tidak muncul tulisan "•Today at ...".
         -- Tanggal dan jam tetap tampil di teks footer yang dibuat BuildEmbed().
         embed.timestamp = nil
