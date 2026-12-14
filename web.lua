@@ -1571,10 +1571,15 @@ local function SendFishWebhook(title, description, color, fields, imageUrl, thum
     -- Footer MBG dan tanggal/jam tetap utuh di posisi paling bawah.
     if title == (EMOJI_FORGOTTEN .. " Forgotten Tier Detected!")
         or title == (EMOJI_NOTIF .. " Secret Fish Detected!") then
-        table.insert(embed.fields, { name = "​", value = "​", inline = false })
+        -- Spacer lebih tinggi agar promosi tidak dempet dengan field Chance.
+        table.insert(embed.fields, {
+            name = "ㅤ",
+            value = "ㅤ\nㅤ",
+            inline = false,
+        })
         table.insert(embed.fields, {
             name = "<:TALON:1555710652029599894> ㅤ**Joki SHARD 50k/pcs** ㅤ<:TALON:1555710652029599894>\n**order di @ariefwibowooo**",
-            value = "​",
+            value = "ㅤ",
             inline = false,
         })
     end
