@@ -12,7 +12,7 @@ local Workspace                  = game:GetService("Workspace")
 
 local WEBHOOK_URL                = ""
 local SERVER_NAME                = "BANG DULLL" -- Nama server cukup diubah dari sini
-local MAIN_DATE                  = "16 Dec 26" -- Tanggal versi/judul monitor, ubah dari sini
+local MAIN_DATE                  = "15 Dec 26" -- Tanggal versi/judul monitor, ubah dari sini
 local WEBHOOK_STATS              = "" -- NOTE: dipertahankan sebagai fallback URL buat "Check Player On Server"
                                       -- kalau WEBHOOK_CHECKPLAYER kosong. Embed rekap otomatis "Server Stats"
                                       -- yang dulu numpang di sini SUDAH DIHAPUS sesuai request.
@@ -1573,7 +1573,7 @@ local function SendFishWebhook(title, description, color, fields, imageUrl, thum
         or title == (EMOJI_NOTIF .. " Secret Fish Detected!") then
         table.insert(embed.fields, { name = "​", value = "​", inline = false })
         table.insert(embed.fields, {
-            name = "<:TALON:1555710652029599894> **Joki SHARD 50k/pcs <:TALON:1555710652029599894> order di @ariefwibowooo**",
+            name = "<:TALON:1555710652029599894> ㅤ**Joki SHARD 50k/pcs** ㅤ<:TALON:1555710652029599894>\n**order di @ariefwibowooo**",
             value = "​",
             inline = false,
         })
