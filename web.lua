@@ -79,6 +79,7 @@ local SEP                        = EMOJI_SEPARATOR
 
 local MemberList = {
     { username = "bowojan821",       display = "TALON",                id = "219002813806673930" },
+    { username = "ariefwibowooo",    display = "TALON",                id = "219002813806673930" },
     { username = "ariefwibowooooo",  display = "TALON",                id = "219002813806673930" },
     { username = "strawvxntae",      display = "berry",                id = "1472281518704693349" },
     { username = "aangdul",          display = "Jiikakamulasatu",      id = "248297103971975169" },
