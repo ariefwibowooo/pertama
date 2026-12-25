@@ -12,7 +12,7 @@ local Workspace                  = game:GetService("Workspace")
 
 local WEBHOOK_URL                = ""
 local SERVER_NAME                = "GADISSSSS" -- Nama server cukup diubah dari sini
-local MAIN_DATE                  = "16 Dec 26" -- Tanggal versi/judul monitor, ubah dari sini
+local MAIN_DATE                  = "26 Dec 26" -- Tanggal versi/judul monitor, ubah dari sini
 local WEBHOOK_STATS              = "" -- NOTE: dipertahankan sebagai fallback URL buat "Check Player On Server"
                                       -- kalau WEBHOOK_CHECKPLAYER kosong. Embed rekap otomatis "Server Stats"
                                       -- yang dulu numpang di sini SUDAH DIHAPUS sesuai request.
@@ -79,8 +79,9 @@ local SEP                        = EMOJI_SEPARATOR
 
 local MemberList = {
     { username = "bowojan821",       display = "TALON",                id = "219002813806673930" },
+    { username = "ariefwibowooo",    display = "TALON",                id = "219002813806673930" },
     { username = "ariefwibowooooo",  display = "TALON",                id = "219002813806673930" },
-    { username = "strawvxntae",      display = "berry",                id = {"1472281518704693349", "219002813806673930"} },
+    { username = "strawvxntae",      display = "berry",                id = "1472281518704693349" },
     { username = "aangdul",          display = "Jiikakamulasatu",      id = "248297103971975169" },
     { username = "aangdulre",        display = "VermiOnie",            id = "248297103971975169" },
     { username = "Yokatsusu",        display = "Yoka",                 id = "1393227652806086676" },
@@ -123,7 +124,7 @@ local MemberList = {
     { username = "satzy307",         display = "Satzy",                id = "485434514449891328" },
     { username = "S4tzyLucu",        display = "Satzy",                id = "485434514449891328" },
     { username = "Liiya2000",        display = "UrQueen",              id = "1519718613685108806" },
-    { username = "sesreverie",       display = "LINORA",               id = "1419944094620454944" },
+    { username = "sesreverie",       display = "LINORA",               id = {"1419944094620454944", "219002813806673930"} },
     { username = "hiicyn",           display = "cyn",                  id = "429815854692040717" },
     { username = "abadinanjayaaa",   display = "cyn",                  id = "429815854692040717" },
     { username = "marinaarose",      display = "cyn",                  id = "429815854692040717" },
@@ -266,6 +267,7 @@ local EventImageURL = {
     ["Aurora"]                  = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/99.png",
     ["Glacial Serpent"]         = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/glaci.png",
     ["Gingerbread"]             = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/Ginger.png",
+    ["Shattered Snow Globe"]    = "https://raw.githubusercontent.com/bowojan8-ctrl/FISH-IT-FOTO-ANJAY-MABAR/main/Porgoten-Natal.png",
 
 }
 
@@ -661,6 +663,18 @@ local EventHuntData = {
         thumbUrl       = EventImageURL["Gingerbread"],
         isChristmas    = true,
         durationSeconds = GINGERBREAD_EVENT_DURATION,
+    },
+    {
+        -- Shattered Snow Globe: event Yeti's Cavern.
+        textTriggers = {
+            "shattered snow globe",
+            "a forgotten now swims in the waters of yeti's cavern",
+        },
+        title        = "❄️ Shattered Snow Globe!",
+        description  = "A Forgotten now swims in the waters of Yeti's Cavern!",
+        color        = 7274495,
+        emoji        = "❄️",
+        thumbUrl     = EventImageURL["Shattered Snow Globe"],
     },
     {
         textTriggers = {
